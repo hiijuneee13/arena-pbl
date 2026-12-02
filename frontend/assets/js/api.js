@@ -348,7 +348,7 @@
 
   global.API = {
     ymd, verifyUrl, qrUrl, BACKEND,
-    riwayatReservasi, buatReservasi, kirimRevisi, batalkanReservasi, listGedungAktif, cekKetersediaan, jadwalAcara,
+    riwayatReservasi, buatReservasi, kirimRevisi, batalkanReservasi, listGedungAktif, cekKetersediaan, jadwalAcara, tanggalTerpesan, unduhTemplate,
     getPending, prosesApproval, riwayatApproval,
     dashboardSatpam, scanQR,
     dashboardAdmin, getGedung, getJadwalGlobal, updateStatusGedung, terbitkanSurat, logAktivitas, rekapPemakaian,
