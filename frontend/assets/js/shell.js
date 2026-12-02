@@ -295,7 +295,7 @@
 
   /* ---------- Kontak bantuan: Gmail (app/web) & WhatsApp dengan template ---------- */
   // UBAH DI SINI saat alamat/nomor resmi sudah ada.
-  const HELP_CONTACT = { email: 'admin@arena.ac.id', wa: '6281234567890' };   // wa: format internasional tanpa + / spasi
+  const HELP_CONTACT = { email: 'admin@arena.ac.id', wa: '085714410705' };   // wa: format internasional tanpa + / spasi
   const HELP_CATEGORIES = [
     { label: 'Tidak bisa masuk / lupa kata sandi', short: 'Kendala Login' },
     { label: 'Status pengajuan tidak berubah', short: 'Status Pengajuan' },
