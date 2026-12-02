@@ -149,22 +149,13 @@ if ($file && $file['error'] !== UPLOAD_ERR_OK && $file['error'] !== UPLOAD_ERR_N
 }
 
 if ($ada_file) {
-    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-    if ($ext !== 'pdf') {
-        echo json_encode(["status" => "error", "message" => "Gagal! Format file harus PDF."]);
+    $cek_berkas = periksa_berkas_proposal($file);
+    if (!$cek_berkas['ok']) {
+        echo json_encode(["status" => "error", "message" => $cek_berkas['pesan']]);
         exit;
     }
-    if ($file['size'] > 5 * 1024 * 1024) {
-        echo json_encode(["status" => "error", "message" => "Gagal! Ukuran file maksimal 5MB."]);
-        exit;
-    }
-    if (class_exists('finfo')) {
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-        if ($finfo->file($file['tmp_name']) !== 'application/pdf') {
-            echo json_encode(["status" => "error", "message" => "Gagal! Isi file bukan PDF yang valid."]);
-            exit;
-        }
-    }
+    $ext_proposal  = $cek_berkas['ext'];
+    $mime_proposal = $cek_berkas['mime'];
     if (panjang_teks($file['name']) > 255) {
         echo json_encode(["status" => "error", "message" => "Nama file terlalu panjang (maksimal 255 karakter)."]);
         exit;
@@ -215,7 +206,7 @@ try {
     // 1. Siapkan nama berkas. Yang disimpan di database hanya NAMA FILE (path_file).
     $nama_file_simpan = null;
     if ($ada_file) {
-        $nama_file_simpan = 'proposal_' . bin2hex(random_bytes(10)) . '.pdf';
+        $nama_file_simpan = 'proposal_' . bin2hex(random_bytes(10)) . '.' . $ext_proposal;
     }
 
     // 2. Insert tabel utama reservasi (kolom sesuai skema: organisasi_id, pj_nama, pj_nim, pj_kontak)
@@ -268,7 +259,7 @@ try {
     $stmt_app->execute([':id' => $id_reservasi]);
 
     // 6. Unggah berkas setelah semua pemeriksaan database lolos; bila gagal, pengajuan dibatalkan
-    if ($ada_file) { $direktori_simpan = simpan_berkas_proposal($file['tmp_name'], $nama_file_simpan); }
+    if ($ada_file) { $direktori_simpan = simpan_berkas_proposal($file['tmp_name'], $nama_file_simpan, $mime_proposal); }
 
     $pdo->commit();
 

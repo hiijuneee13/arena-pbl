@@ -26,26 +26,17 @@ $id_reservasi = (int)$id_reservasi;
 // Mendukung key 'file' dari frontend maupun 'file_proposal'
 $file = $_FILES['file'] ?? ($_FILES['file_proposal'] ?? null);
 if (!$file || $file['error'] !== UPLOAD_ERR_OK || $file['size'] <= 0) {
-    echo json_encode(["status" => "error", "message" => "Berkas proposal revisi wajib diunggah (PDF, maksimal 5MB)!"]);
+    echo json_encode(["status" => "error", "message" => "Berkas proposal revisi wajib diunggah (PDF, DOC, atau DOCX, maksimal 5MB)!"]);
     exit;
 }
 
-$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-if ($ext !== 'pdf') {
-    echo json_encode(["status" => "error", "message" => "Gagal! Format file harus PDF."]);
+$cek_berkas = periksa_berkas_proposal($file);
+if (!$cek_berkas['ok']) {
+    echo json_encode(["status" => "error", "message" => $cek_berkas['pesan']]);
     exit;
 }
-if ($file['size'] > 5 * 1024 * 1024) {
-    echo json_encode(["status" => "error", "message" => "Gagal! Ukuran file maksimal 5MB."]);
-    exit;
-}
-if (class_exists('finfo')) {
-    $finfo = new finfo(FILEINFO_MIME_TYPE);
-    if ($finfo->file($file['tmp_name']) !== 'application/pdf') {
-        echo json_encode(["status" => "error", "message" => "Gagal! Isi file bukan PDF yang valid."]);
-        exit;
-    }
-}
+$ext_proposal  = $cek_berkas['ext'];
+$mime_proposal = $cek_berkas['mime'];
 if ((function_exists('mb_strlen') ? mb_strlen($file['name']) : strlen($file['name'])) > 255) {
     echo json_encode(["status" => "error", "message" => "Nama file terlalu panjang (maksimal 255 karakter)."]);
     exit;
@@ -64,7 +55,7 @@ function batalkan($pdo, &$direktori_simpan, $pesan, $kode = 200) {
 try {
     $pdo->beginTransaction();
 
-    $nama_file_simpan = 'revisi_' . bin2hex(random_bytes(10)) . '.pdf';
+    $nama_file_simpan = 'revisi_' . bin2hex(random_bytes(10)) . '.' . $ext_proposal;
     // Stored Function fn_kirim_revisi: path_file yang disimpan hanya NAMA FILE
     $stmt = $pdo->prepare("SELECT fn_kirim_revisi(:id_reservasi, :id_user, :nama_asli, :path_file, :ukuran, :catatan)");
     $stmt->execute([
@@ -82,7 +73,7 @@ try {
     $posisi = $stmt_v->fetchColumn();
 
     // Unggah berkas setelah database menerima revisi; bila gagal, revisi dibatalkan
-    $direktori_simpan = simpan_berkas_proposal($file['tmp_name'], $nama_file_simpan);
+    $direktori_simpan = simpan_berkas_proposal($file['tmp_name'], $nama_file_simpan, $mime_proposal);
 
     $pdo->commit();
 

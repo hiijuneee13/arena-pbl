@@ -142,10 +142,10 @@
       $('pdf-preview').innerHTML = `
         <div style="text-align:center; padding:30px;">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" style="margin-bottom:12px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <div style="font-weight:700; font-size:16px; color:#0F172A;">${esc(p.dataset.file || 'Proposal.pdf')}</div>
+          <div style="font-weight:700; font-size:16px; color:#0F172A;">${esc(p.dataset.file || 'Proposal')}</div>
           <p style="color:#64748B; font-size:13px; margin:6px 0 16px;">Pratinjau dokumen proposal resmi versi terbaru dari peminjam.</p>
           ${p.dataset.url
-            ? `<a class="btn btn-sm" href="${esc(p.dataset.url)}" target="_blank" rel="noopener">Buka Berkas di Tab Baru</a>`
+            ? `<a class="btn btn-sm" href="${esc(p.dataset.url)}" target="_blank" rel="noopener">Buka / Unduh Berkas</a>`
             : '<span class="muted small">Berkas proposal belum diunggah.</span>'}
         </div>
       `;

@@ -487,7 +487,7 @@
             <ul>
               <li>Peminjaman dapat mencakup <b>gedung utuh</b> atau <b>beberapa ruangan</b> sekaligus.</li>
               <li>Wajib mengisi nama &amp; kontak <b>Penanggung Jawab</b> acara (nama, NIM, dan kontak WhatsApp/HP).</li>
-              <li>Unggah proposal PDF (maks. 5MB). Format surat dapat diunduh di formulir peminjaman.</li>
+              <li>Unggah proposal PDF atau Word/DOCX (maks. 5MB). Format surat dapat diunduh di formulir peminjaman.</li>
               <li>Jika status <b>Need-Revision</b>, unggah versi revisi melalui tombol perbaikan di riwayat.</li>
             </ul>
           </div>
@@ -563,7 +563,7 @@
               <span class="bantuan-qa-icon">&#9660;</span>
             </button>
             <div class="bantuan-qa-answer">
-              Sistem ARENA hanya menerima berkas dokumen berformat PDF dengan batas ukuran maksimal 5MB. Pastikan berkas dapat dibuka dengan jelas dan memuat rincian kegiatan secara lengkap.
+              Sistem ARENA menerima berkas dokumen berformat PDF, DOC, atau DOCX dengan batas ukuran maksimal 5MB. Pastikan berkas dapat dibuka dengan jelas dan memuat rincian kegiatan secara lengkap.
             </div>
           </div>
 

@@ -106,16 +106,49 @@ function storage_neon_aktif() {
     return function_exists('upload_ke_s3') && defined('S3_ACCESS_KEY') && S3_ACCESS_KEY !== '';
 }
 
-// Menyimpan PDF proposal. Mengembalikan path file lokal, atau null bila tersimpan di Neon Storage.
+// Memeriksa berkas proposal: PDF, DOC, atau DOCX (maks. 5MB). Isi berkas dicek lewat tanda pengenal (signature),
+// bukan hanya ekstensi. Mengembalikan ['ok'=>bool, 'ext'=>..., 'mime'=>..., 'pesan'=>...].
+function periksa_berkas_proposal($file) {
+    $daftar = [
+        'pdf'  => 'application/pdf',
+        'doc'  => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ];
+    $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+    if (!isset($daftar[$ext])) {
+        return ['ok' => false, 'pesan' => 'Gagal! Format file harus PDF, DOC, atau DOCX.'];
+    }
+    if ($file['size'] > 5 * 1024 * 1024) {
+        return ['ok' => false, 'pesan' => 'Gagal! Ukuran file maksimal 5MB.'];
+    }
+    $isi = @file_get_contents($file['tmp_name'], false, null, 0, 5 * 1024 * 1024 + 1);
+    if ($isi === false || $isi === '') {
+        return ['ok' => false, 'pesan' => 'Gagal! Berkas tidak dapat dibaca.'];
+    }
+    $valid = false;
+    if ($ext === 'pdf') {
+        $valid = strpos(substr($isi, 0, 1024), '%PDF-') !== false;
+    } elseif ($ext === 'doc') {
+        $valid = substr($isi, 0, 8) === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+    } else { // docx = ZIP yang berisi word/document.xml
+        $valid = substr($isi, 0, 4) === "PK\x03\x04" && strpos($isi, 'word/document.xml') !== false;
+    }
+    if (!$valid) {
+        return ['ok' => false, 'pesan' => 'Gagal! Isi file bukan ' . strtoupper($ext) . ' yang valid.'];
+    }
+    return ['ok' => true, 'ext' => $ext, 'mime' => $daftar[$ext]];
+}
+
+// Menyimpan berkas proposal (PDF/DOC/DOCX). Mengembalikan path file lokal, atau null bila tersimpan di Neon Storage.
 // Gagal -> RuntimeException berisi pesan yang aman ditampilkan ke pengguna.
-function simpan_berkas_proposal($file_sementara, $nama_file) {
+function simpan_berkas_proposal($file_sementara, $nama_file, $mime = 'application/pdf') {
     if (storage_neon_aktif()) {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('Gagal mengunggah ke Neon Storage: ekstensi cURL PHP belum aktif.');
         }
         if (!is_uploaded_file($file_sementara)) { throw new RuntimeException('Berkas unggahan tidak valid.'); }
         try {
-            upload_ke_s3($file_sementara, $nama_file, 'application/pdf');
+            upload_ke_s3($file_sementara, $nama_file, $mime);
         } catch (RuntimeException $e) {
             error_log('upload Neon Storage: ' . $e->getMessage());       // rincian lengkap hanya di log server
             preg_match('/\(HTTP (\d+)\): (.*)/s', $e->getMessage(), $m);
