@@ -73,13 +73,16 @@ if ($s3['S3_ENDPOINT'] !== '' && $s3['S3_ACCESS_KEY'] !== '' && $s3['S3_SECRET_K
 
 // ---------- 3. Email lupa password (opsional) ----------
 $smtpUser = env_val('SMTP_USER');
+$brevoKey = env_val('BREVO_API_KEY');
 $email = [
-    'mode'          => $smtpUser !== '' ? 'smtp' : 'demo',
+    'mode'          => ($smtpUser !== '' || $brevoKey !== '') ? 'smtp' : 'demo',
     'demo_ip'       => ['127.0.0.1', '::1'],
     'smtp_host'     => env_val('SMTP_HOST', 'smtp.gmail.com'),
     'smtp_port'     => (int) env_val('SMTP_PORT', '465'),
     'smtp_user'     => $smtpUser,
     'smtp_password' => env_val('SMTP_PASSWORD'),
+    'brevo_api_key' => $brevoKey,
+    'brevo_sender'  => env_val('BREVO_SENDER', $smtpUser),
 ];
 file_put_contents($dir . 'email.php', "<?php\nreturn " . var_export($email, true) . ";\n");
 

@@ -29,8 +29,36 @@ function password_kuat($p, $email) {
         && !in_array(strtolower($p), $umum, true);
 }
 
+// Pengiriman lewat API Brevo (HTTPS port 443). Dipakai di hosting yang memblokir port SMTP (mis. Railway Trial/Hobby).
+function kirim_email_brevo($cfg, $tujuan, $subjek, $isi) {
+    $tujuan = str_replace(["\r", "\n", '<', '>'], '', $tujuan);
+    $badan = json_encode([
+        'sender'      => ['name' => 'ARENA', 'email' => trim((string)$cfg['brevo_sender'])],
+        'to'          => [['email' => $tujuan]],
+        'subject'     => $subjek,
+        'textContent' => $isi,
+    ]);
+    $konteks = stream_context_create(['http' => [
+        'method'        => 'POST',
+        'header'        => "accept: application/json\r\ncontent-type: application/json\r\napi-key: " . trim((string)$cfg['brevo_api_key']) . "\r\n",
+        'content'       => $badan,
+        'timeout'       => 15,
+        'ignore_errors' => true,
+    ]]);
+    $hasil = @file_get_contents('https://api.brevo.com/v3/smtp/email', false, $konteks);
+    $kode  = 0;
+    if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) { $kode = (int)$m[1]; }
+    if ($hasil === false || $kode < 200 || $kode >= 300) {
+        throw new RuntimeException('Brevo menolak (HTTP ' . $kode . '): ' . substr((string)$hasil, 0, 300));
+    }
+}
+
 // Pengirim email SMTP sederhana (koneksi SSL), tanpa library tambahan
 function kirim_email($cfg, $tujuan, $subjek, $isi) {
+    if (trim((string)($cfg['brevo_api_key'] ?? '')) !== '' && trim((string)($cfg['brevo_sender'] ?? '')) !== '') {
+        kirim_email_brevo($cfg, $tujuan, $subjek, $isi);
+        return;
+    }
     $user  = trim((string)($cfg['smtp_user'] ?? ''));
     $sandi = str_replace(' ', '', (string)($cfg['smtp_password'] ?? ''));
     if ($user === '' || $sandi === '') { throw new RuntimeException('smtp_user / smtp_password belum diisi.'); }
