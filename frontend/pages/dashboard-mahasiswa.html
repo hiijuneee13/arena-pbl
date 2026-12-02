@@ -131,7 +131,11 @@
     <!-- Menu: Jadwal Acara -->
     <section class="view" data-view="jadwal">
       <div class="card">
-        <div class="card-title">Jadwal Aktif Hari Ini</div>
+        <div class="jadwal-head">
+          <div class="card-title" id="judul-jadwal">Jadwal Aktif Hari Ini</div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-ke-hari-ini" hidden>Kembali ke Hari Ini</button>
+        </div>
+        <p class="hint" id="sub-jadwal">Klik tanggal pada kalender di bawah untuk melihat jadwal hari itu.</p>
         <div class="table-wrap"><table class="table" id="tbl-hari-ini"></table></div>
       </div>
       <div class="card">

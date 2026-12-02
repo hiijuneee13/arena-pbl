@@ -825,7 +825,7 @@
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const SEMUA = 'Semua Gedung';
   const hariIni = () => API.ymd(new Date());
-  const jd = { data: [], gedung: SEMUA, y: new Date().getFullYear(), m: new Date().getMonth(), aktif: false, dd: false };
+  const jd = { data: [], tgl: null, gedung: SEMUA, y: new Date().getFullYear(), m: new Date().getMonth(), aktif: false, dd: false };
   // "HMTI - Himpunan Mahasiswa Teknologi Informasi" -> "Himpunan Mahasiswa Teknologi Informasi"
   const namaPeminjam = (n) => { const p = String(n || '-').split(' - '); return p.length > 1 ? p.slice(1).join(' - ') : p[0]; };
   const tglMulai = (j) => j.tgl_mulai || j.tgl_acara;
@@ -841,6 +841,10 @@
     const selesai = new Date(`${tglSelesai(j)}T${String(j.jam_selesai).slice(0, 5)}:00`);
     return kini < mulai ? 'Akan Datang' : kini <= selesai ? 'Sedang Berlangsung' : 'Selesai';
   };
+  // Tanggal yang sedang ditampilkan di tabel: null = hari ini (ikut berganti saat lewat tengah malam), selain itu hasil klik di kalender
+  const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const tglAktif = () => jd.tgl || hariIni();
+  const namaHari = (tgl) => HARI[new Date(`${tgl}T00:00:00`).getDay()];
   const jadwalDipilih = () => jd.data.filter((j) => jd.gedung === SEMUA || j.nama_gedung === jd.gedung);
 
   async function loadJadwal() {
@@ -863,9 +867,13 @@
     const today = hariIni();
     const baris = (j) => `<tr><td class="col-waktu">${esc(UI.fmtJam(j.jam_mulai))} - ${esc(UI.fmtJam(j.jam_selesai))}</td><td class="col-lokasi">${lokasiHtml(j.lokasi)}</td><td class="col-peminjam">${esc(namaPeminjam(j.nama_organisasi))}</td>`
       + `<td class="col-tanggal">${esc(labelTgl(j))}</td><td class="col-acara">${esc(j.nama_acara)}</td><td class="col-status">${UI.badge(statusJadwal(j))}</td></tr>`;
-    const rows = jadwalDipilih().filter((j) => jatuhPada(j, today));
+    const tgl = tglAktif(), hariIniAktif = tgl === today;
+    const rows = jadwalDipilih().filter((j) => jatuhPada(j, tgl));
+    $('judul-jadwal').textContent = hariIniAktif ? 'Jadwal Aktif Hari Ini' : 'Jadwal Acara Tanggal Terpilih';
+    $('sub-jadwal').textContent = `${namaHari(tgl)}, ${UI.fmtTgl(tgl)}${jd.gedung === SEMUA ? '' : ' - ' + jd.gedung} • ${rows.length ? rows.length + ' jadwal' : 'belum ada jadwal'}`;
+    $('btn-ke-hari-ini').hidden = hariIniAktif;
     $('tbl-hari-ini').innerHTML = '<thead><tr><th class="col-waktu">Waktu</th><th class="col-lokasi">Gedung / Lantai / Ruangan &amp; Fasilitas</th><th class="col-peminjam">Peminjam</th><th class="col-tanggal">Tanggal</th><th class="col-acara">Acara</th><th class="col-status">Status</th></tr></thead><tbody>'
-      + (rows.map(baris).join('') || '<tr><td colspan="6" class="muted">Belum ada yang meminjam hari ini.</td></tr>') + '</tbody>';
+      + (rows.map(baris).join('') || `<tr><td colspan="6" class="muted">Belum ada yang meminjam ${hariIniAktif ? 'hari ini' : 'pada tanggal ini'}.</td></tr>`) + '</tbody>';
     renderKalender(today);
   }
 
@@ -884,7 +892,8 @@
       const chips = ev.length
         ? ev.map((j) => `<span class="badge warn klik ${j.status_akhir === 'Approved' ? '' : 'wait'}" role="button" tabindex="0" data-jadwal="${jd.data.indexOf(j)}" title="${esc(j.nama_acara)} - ${esc(j.nama_gedung)} (${esc(UI.fmtRentang(j.jam_mulai, j.jam_selesai))}) - ${esc(UI.STATUS_LABEL[j.status_akhir] || j.status_akhir)}">${esc(j.nama_acara)}</span>`).join('')
         : (tgl >= today ? '<span class="badge ok">Kosong</span>' : '');
-      el.insertAdjacentHTML('beforeend', `<div class="cell ${tgl === today ? 'today' : ''}"><small>${d}</small>${chips}</div>`);
+      const kelas = [tgl === today ? 'today' : '', tgl === tglAktif() ? 'sel' : ''].filter(Boolean).join(' ');
+      el.insertAdjacentHTML('beforeend', `<div class="cell pilih-tgl ${kelas}" data-tgl="${tgl}" role="button" tabindex="0" aria-label="Lihat jadwal ${d} ${BULAN[jd.m]} ${jd.y}"><small>${d}</small>${chips}</div>`);
     }
   }
   /* ---- Modal detail jadwal: dibuka saat badge acara (bukan "Kosong") di kalender diklik ----
@@ -912,13 +921,27 @@
   }
   UI.pasangKlikJadwal($('cal'), (i) => detailJadwal(jd.data[i]));
 
+  /* Klik tanggal (bukan badge acara, yang membuka detail) -> tabel di atas menampilkan jadwal tanggal itu, di bulan mana pun */
+  function pilihTanggal(tgl) { jd.tgl = tgl === hariIni() ? null : tgl; renderJadwal(); }
+  $('cal').addEventListener('click', (e) => {
+    if (e.target.closest('.klik')) return;
+    const sel = e.target.closest('.cell[data-tgl]');
+    if (sel) pilihTanggal(sel.dataset.tgl);
+  });
+  $('cal').addEventListener('keydown', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.target.closest('.klik')) return;
+    const sel = e.target.closest('.cell[data-tgl]');
+    if (sel) { e.preventDefault(); pilihTanggal(sel.dataset.tgl); }
+  });
+  $('btn-ke-hari-ini').onclick = () => { jd.tgl = null; jd.y = new Date().getFullYear(); jd.m = new Date().getMonth(); renderJadwal(); };
+
   $('cal-prev').onclick = () => { jd.m--; if (jd.m < 0) { jd.m = 11; jd.y--; } renderJadwal(); };
   $('cal-next').onclick = () => { jd.m++; if (jd.m > 11) { jd.m = 0; jd.y++; } renderJadwal(); };
 
   document.addEventListener('arena:view', (e) => {
     if (e.detail === 'riwayat') renderRiwayat();
     jd.aktif = e.detail === 'jadwal';
-    if (jd.aktif) { jd.y = new Date().getFullYear(); jd.m = new Date().getMonth(); loadJadwal(); }   // buka menu = kembali ke bulan ini
+    if (jd.aktif) { jd.tgl = null; jd.y = new Date().getFullYear(); jd.m = new Date().getMonth(); loadJadwal(); }   // buka menu = kembali ke hari ini
   });
   setInterval(() => { if (jd.aktif) loadJadwal(); }, 30000);
 
