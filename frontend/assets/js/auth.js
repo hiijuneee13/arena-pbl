@@ -2,7 +2,6 @@
   'use strict';
 
   const SESSION_KEY = 'arena_session';
-  const PHOTO_KEY = 'arena_photos';
   const PHONE_KEY = 'arena_phones';
   const LOCK_KEY = 'arena_loginlock';
   const PROFILE_KEY = 'arena_profile_names';
@@ -38,13 +37,30 @@
   }
   function clearLoginFail(key) { const all = jget(LOCK_KEY, {}); delete all[key]; jset(LOCK_KEY, all); }
 
-  function loadPhotos() { try { return JSON.parse(sessionStorage.getItem(PHOTO_KEY)) || {}; } catch(e) { return {}; } }
-  function getPhoto(email) { return loadPhotos()[String(email).toLowerCase()] || null; }
-  function setPhoto(email, dataUrl) {
-    const p = loadPhotos();
-    if (dataUrl) p[String(email).toLowerCase()] = dataUrl;
-    else delete p[String(email).toLowerCase()];
-    try { sessionStorage.setItem(PHOTO_KEY, JSON.stringify(p)); } catch(e) {}
+  /* ---- Foto profil: disimpan di server (backend/api/auth/foto.php). Browser hanya menyimpan penanda versi agar cache tidak basi. ---- */
+  const FOTO_V_KEY = 'arena_foto_v';
+  function fotoVersi() { try { return sessionStorage.getItem(FOTO_V_KEY) || ''; } catch (e) { return global.__fotoV || ''; } }
+  function setFotoVersi(v) {
+    try { if (v) sessionStorage.setItem(FOTO_V_KEY, String(v)); else sessionStorage.removeItem(FOTO_V_KEY); }
+    catch (e) { global.__fotoV = v ? String(v) : ''; }
+  }
+  // URL foto bila akun ini punya foto, selain itu null (dipakai persis seperti sebelumnya)
+  function getPhoto() { const v = fotoVersi(); return v ? BASE + 'auth/foto.php?v=' + encodeURIComponent(v) : null; }
+  // Dipanggil saat login: tanya server apakah akun ini sudah punya foto
+  async function refreshPhoto() {
+    const r = await request('auth/foto.php?aksi=info');
+    setFotoVersi(r.status === 'success' && r.ada ? (r.v || 1) : '');
+  }
+  async function uploadPhoto(file) {
+    const fd = new FormData(); fd.append('foto', file);
+    const r = await request('auth/foto.php', { method: 'POST', body: fd });
+    if (r.status === 'success') setFotoVersi(r.v || Date.now());
+    return { ok: r.status === 'success', message: r.message };
+  }
+  async function removePhoto() {
+    const r = await request('auth/foto.php?aksi=hapus', { method: 'POST' });
+    if (r.status === 'success') setFotoVersi('');
+    return { ok: r.status === 'success', message: r.message };
   }
 
   function loadPhones() { try { return JSON.parse(sessionStorage.getItem(PHONE_KEY)) || {}; } catch(e) { return {}; } }
@@ -137,6 +153,7 @@
       nama_profil: loadNames()[b.email || em] || null
     };
     save(user);
+    await refreshPhoto();   // cek ke server apakah akun ini punya foto profil
     return user;
   }
 
@@ -152,6 +169,7 @@
   // Mengakhiri sesi di server (auth/logout.php) dan menghapus data sesi di browser
   function logout() {
     try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    try { sessionStorage.removeItem(FOTO_V_KEY); } catch (e) {}
     global.__arenaUser = null;
     try {
       fetch(BASE + 'auth/logout.php', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => {});
@@ -209,6 +227,6 @@
     login, logout, current,
     setProfileName, requireRole,
     requestReset, verifyResetOtp, completeReset, changePassword, passwordRules, passwordIssues, demoInbox,
-    getPhoto, setPhoto, getPhone, setPhone
+    getPhoto, uploadPhoto, removePhoto, refreshPhoto, getPhone, setPhone
   };
 })(window);
