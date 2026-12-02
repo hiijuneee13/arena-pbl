@@ -71,7 +71,10 @@ function tangani_db_error($pdo, $e, $konteks, $pesan_umum, $pesan_duplikat = nul
     } else {
         error_log($konteks . ': ' . $e->getMessage());
         http_response_code(500);
-        echo json_encode(["status" => "error", "message" => $pesan_umum]);
+        // SEMENTARA (debug): tampilkan penyebab asli ke admin agar mudah dilacak di tab Network > Response.
+        // HAPUS baris "debug" ini setelah masalahnya ketemu.
+        echo json_encode(["status" => "error", "message" => $pesan_umum,
+                          "debug" => $kode . " | " . $e->getMessage()]);
     }
     exit;
 }
