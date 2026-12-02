@@ -163,9 +163,9 @@
   .cat-photo-empty { min-height: 160px; }
 }
 
-/* ---------- Dropdown Ruangan multi-pilih (Langkah 3) ---------- */
-#dd-ruangan .dropdown { display: block; width: 100%; }
-#dd-ruangan .dropdown-btn {
+/* ---------- Pilihan bertingkat Gedung > Lantai > Ruangan & Fasilitas (Langkah 3) ---------- */
+#dd-tempat .dropdown, #dd-lantai .dropdown, #dd-ruangan .dropdown { display: block; width: 100%; }
+#dd-tempat .dropdown-btn, #dd-lantai .dropdown-btn, #dd-ruangan .dropdown-btn {
   width: 100%;
   background: #FFFFFF;
   border-color: #CBD5E1;
@@ -305,3 +305,110 @@
 /* terisi sebagian jam: masih bisa dipilih, diberi titik penanda */
 .flatpickr-day.hari-sebagian { position: relative; }
 .flatpickr-day.hari-sebagian::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #F59E0B; }
+
+/* Dropdown yang menunggu tahap sebelumnya */
+.dd-mati .dropdown-btn:disabled { opacity: .6; cursor: not-allowed; background: #F1F5F9; }
+
+/* Panel checkbox ruangan & fasilitas (tahap 3) */
+.pilih-panel { border: 1px solid #CBD5E1; border-radius: 12px; background: #FFFFFF; }
+.pilih-panel .pilih-list { list-style: none; margin: 0; padding: 4px 0; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
+.pilih-panel .pilih-list > li:not(.pilih-grup):not(.pilih-kosong) { padding: 0; }
+.pilih-panel .dd-opt { display: flex; align-items: center; gap: 10px; padding: 9px 14px; margin: 0; font-size: 13px; font-weight: 500; cursor: pointer; }
+.pilih-panel .dd-opt:hover { background: #F8FAFC; }
+.pilih-panel li.sel .dd-opt { background: #EFF6FF; }
+.pilih-panel .pilih-list > li:first-child .dd-opt { font-weight: 700; border-bottom: 1px solid #E2E8F0; }
+.pilih-grup { position: sticky; top: 0; z-index: 1; padding: 8px 14px 4px; background: #FFFFFF; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.pilih-kosong { padding: 8px 14px; color: var(--muted); font-size: 12.5px; }
+.pilih-mati { padding: 14px 16px; background: #F1F5F9; color: var(--muted); font-size: 13px; }
+.pilih-utuh { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; background: #EFF6FF; border-color: #BFDBFE; color: #1E3A8A; font-size: 13px; }
+
+/* ---------- Rincian lokasi: Gedung / Lantai / Ruangan & Fasilitas ---------- */
+.lokasi { margin: 0; display: grid; gap: 6px; }
+.lokasi + .lokasi { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #CBD5E1; }
+.lokasi > div { display: grid; grid-template-columns: 128px 1fr; gap: 10px; align-items: start; }
+.lokasi dt { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.lokasi dd { margin: 0; color: var(--text-pure); font-size: 13px; font-weight: 600; min-width: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E3A8A; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.tag-fas { background: #F0FDF4; border-color: #BBF7D0; color: #166534; }
+.tag-utuh { background: #FEF3C7; border-color: #FDE68A; color: #92400E; }
+.col-lokasi { min-width: 260px; }
+#list-riwayat .lokasi { margin: 10px 0 4px; }
+.confirm-box .lokasi { margin-top: 2px; }
+.jd-row .tags { margin-top: 2px; }
+@media (max-width: 560px) { .lokasi > div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ---------- Step 2: kartu identitas pengaju (Organisasi Pelaksana & Akun Pemohon) ---------- */
+.identitas-pengaju { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 20px; }
+.identitas-pengaju .info-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px 14px; margin: 0; }
+.identitas-pengaju .info-card label { font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 6px; }
+.identitas-pengaju .info-card .input[readonly] { background: #FFFFFF; font-weight: 500; }
+@media (min-width: 768px) { .identitas-pengaju { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Step 3: header label, keterangan simetris, dan daftar baris ringkas ---------- */
+.label-split { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.label-split .opsional { font-size: 12px; font-weight: 500; color: var(--muted); }
+
+/* Gedung & Lantai: dua kolom setara; dropdown sama tinggi, teks keterangan memakai tinggi & jarak yang sama */
+.pilih-gedung-lantai { align-items: start; }
+.pilih-gedung-lantai #dd-tempat .dropdown-btn, .pilih-gedung-lantai #dd-lantai .dropdown-btn { min-height: 46px; box-sizing: border-box; }
+.pilih-gedung-lantai .hint { margin: 6px 0 0; min-height: 2.8em; line-height: 1.4; font-size: 12.5px; }
+
+/* Daftar ruangan & fasilitas: baris ringkas dengan garis pemisah halus (divide-y) */
+.pilih-panel .pilih-list > li.pilih-row + li.pilih-row { border-top: 1px solid #EEF2F6; }
+.pilih-panel .pilih-row .dd-opt { min-height: 40px; box-sizing: border-box; padding: 6px 14px; gap: 12px; align-items: center; }
+.pilih-panel .pilih-row .dd-opt input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.pilih-panel .pilih-row .dd-txt { flex: 1; min-width: 0; line-height: 1.35; }
+.pilih-panel .pilih-row .dd-txt small { display: block; margin-top: 1px; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.pilih-panel .pilih-row .dd-meta { flex: none; min-width: 84px; text-align: right; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pilih-panel .pilih-row .dd-status { flex: none; width: 68px; display: flex; justify-content: flex-end; }   /* kolom badge selalu selebar sama -> rata */
+.pilih-panel .pilih-row .dd-tag { line-height: 1.5; }
+.pilih-panel .pilih-row .dd-tag-ok { color: #166534; background: #F0FDF4; }
+@media (max-width: 480px) { .pilih-panel .pilih-row .dd-meta { min-width: 0; } }
+
+/* ---------- Tabel "Jadwal Aktif Hari Ini": proporsi kolom, wrapping, dan perataan ---------- */
+#tbl-hari-ini { width: 100%; table-layout: auto; }
+.table-wrap:has(#tbl-hari-ini) { overflow-x: auto; }                     /* layar sempit: geser horizontal, bukan memotong teks */
+#tbl-hari-ini th, #tbl-hari-ini td { vertical-align: top; }
+#tbl-hari-ini .col-waktu   { white-space: nowrap; width: 1%; }           /* "08.00 - 17.00" selalu satu baris */
+#tbl-hari-ini .col-lokasi  { min-width: 280px; width: 36%; }             /* kolom terluas */
+#tbl-hari-ini .col-peminjam{ min-width: 170px; }
+#tbl-hari-ini .col-tanggal { min-width: 130px; }
+#tbl-hari-ini .col-acara   { min-width: 200px; overflow-wrap: break-word; }   /* turun baris di spasi, tidak per kata */
+#tbl-hari-ini .col-status  { white-space: nowrap; width: 1%; }
+
+/* Rincian lokasi di dalam tabel: label kiri 130px tetap, nilai di kanan, sejajar baseline */
+#tbl-hari-ini .lokasi { gap: 6px 0; }
+#tbl-hari-ini .lokasi > div { grid-template-columns: 130px 1fr; column-gap: 10px; align-items: baseline; }
+#tbl-hari-ini .lokasi dt, #tbl-hari-ini .lokasi dd { line-height: 1.5; }
+#tbl-hari-ini .lokasi .tags { align-items: baseline; }
+
+/* Badge "Seluruh ruangan & fasilitas gedung" lebih ringkas (persegi membulat, bukan pil besar) */
+#tbl-hari-ini .tag-utuh { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 1.5; }
+@media (max-width: 560px) { #tbl-hari-ini .lokasi > div { grid-template-columns: 1fr; row-gap: 2px; } }
+
+/* ---------- Step 5: ringkasan pengajuan ---------- */
+/* Aturan lama ".confirm-box dl" ikut mengenai <dl class="lokasi"> di dalamnya (grid 160px) sehingga lokasi terhimpit.
+   Aturan grid baris utama dibatasi ke dl.cf-list saja; dl.lokasi memakai grid-nya sendiri di bawah. */
+.confirm-box dl.lokasi { display: grid; grid-template-columns: none; gap: 6px 0; margin: 0; font-size: 13.5px; }
+.confirm-box .cf-list { display: block; margin: 12px 0 0; }
+.confirm-box .cf-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 16px; padding: 10px 0; align-items: baseline; }
+.confirm-box .cf-row + .cf-row { border-top: 1px solid #E2E8F0; }           /* garis pemisah tipis antar-baris utama */
+.confirm-box .cf-row:first-child { padding-top: 0; }
+.confirm-box .cf-row:last-child { padding-bottom: 0; }
+.confirm-box .cf-row dt { margin: 0; }
+.confirm-box .cf-row dd { min-width: 0; overflow-wrap: anywhere; }
+
+/* Lokasi Dipinjam: daftar vertikal; tiap lokasi = grid 2 kolom tetap (label 140px | nilai) */
+.confirm-box .cf-lokasi { display: flex; flex-direction: column; gap: 0; }
+.confirm-box .cf-lokasi .lokasi + .lokasi { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #CBD5E1; }
+.confirm-box .lokasi > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
+.confirm-box .lokasi dt, .confirm-box .lokasi dd { line-height: 1.5; overflow-wrap: normal; }
+.confirm-box .lokasi dd { white-space: normal; }                             /* nama gedung utuh dalam satu baris selama muat */
+.confirm-box .lokasi .tags { display: flex; flex-wrap: wrap; gap: 6px; }       /* badge memanjang menyamping, turun baris per badge */
+.confirm-box .lokasi .tag { display: inline-flex; align-items: center; white-space: nowrap; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 1.5; }
+.confirm-box .lokasi .tag-utuh { white-space: normal; border-radius: 8px; }  /* kalimat panjang boleh membungkus */
+@media (max-width: 560px) {
+  .confirm-box .cf-row { grid-template-columns: 1fr; }
+  .confirm-box .lokasi > div { grid-template-columns: 1fr; row-gap: 2px; }
+}

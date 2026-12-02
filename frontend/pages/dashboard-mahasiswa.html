@@ -43,6 +43,12 @@
 
         <!-- LANGKAH 2: Data Kegiatan & Penanggung Jawab Acara -->
         <div class="step-panel" data-step="2">
+          <!-- Identitas pengaju (terisi otomatis, read-only): 1 kolom di HP, 2 kolom di layar >= 768px -->
+          <div class="identitas-pengaju">
+            <div class="field info-card"><label for="f-org">Organisasi Pelaksana</label><input class="input" id="f-org" readonly></div>
+            <div class="field info-card"><label for="f-pemohon">Akun Pemohon</label><input class="input" id="f-pemohon" readonly></div>
+          </div>
+
           <div class="field"><label for="f-nama">Nama Kegiatan <span class="wajib" title="Wajib diisi">*</span></label><input class="input" id="f-nama" maxlength="200" placeholder="Contoh: Seminar Nasional Teknologi & Expo Riset 2026"></div>
           
           <div class="field"><label for="f-deskripsi">Deskripsi Singkat Acara <span class="opsional">(opsional)</span></label><textarea class="textarea" id="f-deskripsi" rows="2" placeholder="Jelaskan ringkasan tujuan dan target peserta kegiatan"></textarea></div>
@@ -53,26 +59,26 @@
           </div>
           <!-- Full-width (1 kolom penuh, selebar input "Nama Kegiatan"); ID input tidak berubah -->
           <div class="field"><label for="f-pj-kontak">Kontak WhatsApp / HP Penanggung Jawab <span class="wajib" title="Wajib diisi">*</span></label><input class="input" id="f-pj-kontak" maxlength="30" placeholder="08xxxxxxxxxx"></div>
-
-          <div class="grid cols-2">
-            <div class="field"><label for="f-org">Organisasi Pelaksana</label><input class="input" id="f-org" readonly></div>
-            <div class="field"><label for="f-pemohon">Akun Pemohon</label><input class="input" id="f-pemohon" readonly></div>
-          </div>
         </div>
 
         <!-- LANGKAH 3: Gedung & Jadwal (Dukungan Multi-Hari & Multi-Tempat) -->
         <div class="step-panel" data-step="3">
-          <div class="grid cols-2">
+          <div class="grid cols-2 pilih-gedung-lantai">
             <div class="field">
               <label>Pilih Gedung</label>
               <div id="dd-tempat"></div>
               <p class="hint" id="info-gedung"></p>
             </div>
             <div class="field">
-              <label>Pilihan Ruangan / Gedung Utuh</label>
-              <div id="dd-ruangan"></div>
-              <p class="hint" id="info-ruangan"></p>
+              <label>Pilih Lantai</label>
+              <div id="dd-lantai"><div class="dropdown dd-mati"><button type="button" class="dropdown-btn" disabled>Pilih gedung terlebih dahulu</button></div></div>
+              <p class="hint" id="info-lantai"></p>
             </div>
+          </div>
+          <div class="field">
+            <label class="label-split">Pilih Ruangan &amp; Fasilitas <span class="opsional">Bisa pilih lebih dari satu</span></label>
+            <div id="dd-ruangan"></div>
+            <p class="hint" id="info-ruangan"></p>
           </div>
 
           <div class="grid cols-2">

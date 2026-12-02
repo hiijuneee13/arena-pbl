@@ -69,7 +69,7 @@
   }
 
   // p: { nama_acara, deskripsi, tgl_mulai, tgl_selesai, jam_mulai, jam_selesai, penanggung_jawab_nama/nim/kontak,
-  //      tempat: [{ id_gedung, id_ruangan }], file }   -> multipart/form-data ke buat_reservasi.php
+  //      tempat: [{ id_gedung, id_ruangan }], fasilitas_id: [12, 15, ...] (id tabel fasilitas), file }   -> multipart/form-data ke buat_reservasi.php
   async function buatReservasi(p) {
     const fd = new FormData();
     fd.append('nama_acara', (p.nama_acara || '').trim());
@@ -85,6 +85,7 @@
       fd.append('tempat[' + i + '][id_gedung]', t.id_gedung);
       if (t.id_ruangan) fd.append('tempat[' + i + '][id_ruangan]', t.id_ruangan);
     });
+    (p.fasilitas_id || []).forEach((id, i) => fd.append('fasilitas_id[' + i + ']', id));   // relasi reservasi_fasilitas (Toilet, Proyektor, ...)
     if (p.file) fd.append('file_proposal', p.file);
     return call('mahasiswa/buat_reservasi.php', { method: 'POST', body: fd });
   }
@@ -129,11 +130,19 @@
   }
 
   // id_ruangan: satu id, array id (beberapa ruangan sekaligus), atau kosong (= seluruh gedung)
-  async function cekKetersediaan(id_gedung, tgl_mulai, tgl_selesai, jam_mulai, jam_selesai, id_ruangan) {
+  // fasilitas_id (opsional): daftar id fasilitas terpilih; yang terikat lokasi (Toilet ...) ikut diperiksa bentrok
+  async function cekKetersediaan(id_gedung, tgl_mulai, tgl_selesai, jam_mulai, jam_selesai, id_ruangan, fasilitas_id) {
     const daftar = Array.isArray(id_ruangan) ? id_ruangan : (id_ruangan ? [id_ruangan] : []);
     return getJson('mahasiswa/cek_ketersediaan.php', {
-      id_gedung, id_ruangan: daftar.join(','), tgl_mulai, tgl_selesai: tgl_selesai || tgl_mulai, jam_mulai, jam_selesai
+      id_gedung, id_ruangan: daftar.join(','), tgl_mulai, tgl_selesai: tgl_selesai || tgl_mulai, jam_mulai, jam_selesai,
+      fasilitas_id: (fasilitas_id || []).join(',')
     });
+  }
+
+  // Fasilitas aktif satu gedung. Data: { per_lantai: { '5': [fasilitas], '-': [fasilitas area umum] }, umum: [fasilitas] }
+  // fasilitas = { id, nama, jenis: 'toilet'|'peralatan', terikat_lokasi }
+  async function fasilitasGedung(id_gedung) {
+    return getJson('mahasiswa/fasilitas_gedung.php', { id_gedung });
   }
 
   // Tanggal yang sudah penuh / terisi sebagian untuk gedung (+ ruangan terpilih) -> kalender form
@@ -348,7 +357,7 @@
 
   global.API = {
     ymd, verifyUrl, qrUrl, BACKEND,
-    riwayatReservasi, buatReservasi, kirimRevisi, batalkanReservasi, listGedungAktif, cekKetersediaan, jadwalAcara, tanggalTerpesan, unduhTemplate,
+    riwayatReservasi, buatReservasi, kirimRevisi, batalkanReservasi, listGedungAktif, fasilitasGedung, cekKetersediaan, jadwalAcara, tanggalTerpesan, unduhTemplate,
     getPending, prosesApproval, riwayatApproval,
     dashboardSatpam, scanQR,
     dashboardAdmin, getGedung, getJadwalGlobal, updateStatusGedung, terbitkanSurat, logAktivitas, rekapPemakaian,
