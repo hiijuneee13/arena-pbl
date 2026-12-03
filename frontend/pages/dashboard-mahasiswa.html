@@ -78,21 +78,24 @@
           <div class="field">
             <label class="label-split">Pilih Ruangan &amp; Fasilitas <span class="opsional">Bisa pilih lebih dari satu</span></label>
             <div id="dd-ruangan"></div>
+            <div class="chip-terpilih" id="chip-terpilih" aria-live="polite"></div>
             <p class="hint" id="info-ruangan"></p>
           </div>
 
-          <div class="grid cols-2">
-            <div class="field"><label for="f-tgl-mulai">Tanggal Mulai Kegiatan</label><input class="input" id="f-tgl-mulai" type="text" placeholder="Pilih tanggal mulai" autocomplete="off"></div>
-            <div class="field"><label for="f-tgl-selesai">Tanggal Selesai (Multi-Hari = Satu Rentang Kontinu)</label><input class="input" id="f-tgl-selesai" type="text" placeholder="Pilih tanggal selesai" autocomplete="off"></div>
-          </div>
+          <!-- Waktu peminjaman: dikelompokkan dalam kartu ringan -->
+          <fieldset class="waktu-card">
+            <legend>Waktu Peminjaman</legend>
+            <div class="grid cols-2">
+              <div class="field"><label for="f-tgl-mulai">Tanggal Mulai</label><input class="input" id="f-tgl-mulai" type="text" placeholder="Pilih tanggal mulai" autocomplete="off"></div>
+              <div class="field"><label for="f-mulai">Jam Mulai</label><input class="input" id="f-mulai" type="time"></div>
+              <div class="field"><label for="f-tgl-selesai" class="label-split">Tanggal Selesai <span class="opsional">Multi-hari = satu rentang kontinu</span></label><input class="input" id="f-tgl-selesai" type="text" placeholder="Pilih tanggal selesai" autocomplete="off"></div>
+              <div class="field"><label for="f-selesai">Jam Selesai</label><input class="input" id="f-selesai" type="time"></div>
+            </div>
+          </fieldset>
 
-          <div class="grid cols-2">
-            <div class="field"><label for="f-mulai">Jam Mulai</label><input class="input" id="f-mulai" type="time"></div>
-            <div class="field"><label for="f-selesai">Jam Selesai</label><input class="input" id="f-selesai" type="time"></div>
-          </div>
-
-          <div class="card" style="padding:14px 18px; background:#F8FAFC; border-color:#CBD5E1; margin-top:8px;">
-            <p class="hint" id="jadwal-hint" style="font-weight:600; color:#1E3A8A;">Pilih tempat dan tanggal untuk melihat ketersediaan & jam operasional.</p>
+          <!-- Hasil pengecekan ketersediaan / bentrok: ikon & warna mengikuti kelas hint (netral / ok / bad) -->
+          <div class="cek-box">
+            <p class="hint" id="jadwal-hint" role="status">Pilih tempat dan tanggal untuk melihat ketersediaan & jam operasional.</p>
           </div>
         </div>
 

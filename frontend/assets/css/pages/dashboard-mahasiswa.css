@@ -423,3 +423,29 @@
 .cal .cell.today:not(.sel) { border-color: #BFDBFE; background: inherit; box-shadow: none; }
 .cal .cell.sel { border-color: var(--accent); background: #EFF6FF; box-shadow: 0 0 10px rgba(37, 99, 235, 0.2); }
 .cal .cell.sel small { color: #1D4ED8; font-weight: 700; }
+
+/* ---------- Step 3: grid form, chip terpilih, kartu waktu, kotak status ketersediaan ---------- */
+[data-step="3"] .grid.cols-2 { gap: 16px 20px; }
+[data-step="3"] .field { margin-bottom: 18px; }
+[data-step="3"] .grid.cols-2 > .field { margin-bottom: 0; }
+[data-step="3"] .label-split .opsional { font-weight: 500; }
+
+.chip-terpilih { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-terpilih:empty { display: none; }
+.chip-terpilih .chip { display: inline-flex; align-items: center; padding: 3px 12px; border-radius: 999px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; font-size: 12px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
+
+.waktu-card { margin: 4px 0 18px; padding: 16px 18px 18px; border: 1px solid #E2E8F0; border-radius: 12px; background: #FFFFFF; min-width: 0; }
+.waktu-card legend { padding: 0 8px; font-size: 13px; font-weight: 700; color: #1E293B; }
+.waktu-card .input { width: 100%; box-sizing: border-box; }
+.waktu-card .label-split { flex-wrap: wrap; }
+
+.cek-box { display: block; margin-top: 4px; padding: 12px 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #F8FAFC; }
+.cek-box .hint { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; color: #1E3A8A; overflow-wrap: anywhere; }
+.cek-box .hint::before { content: "i"; flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; font-style: italic; font-family: Georgia, serif; background: #DBEAFE; color: #1D4ED8; }
+.cek-box:has(.hint.ok)  { background: #F0FDF4; border-color: #BBF7D0; }
+.cek-box:has(.hint.bad) { background: #FEF2F2; border-color: #FECACA; }
+.cek-box .hint.ok  { color: #166534; }
+.cek-box .hint.ok::before  { content: "\2713"; font-style: normal; font-family: inherit; background: #DCFCE7; color: #166534; }
+.cek-box .hint.bad { color: #991B1B; }
+.cek-box .hint.bad::before { content: "!"; font-style: normal; font-family: inherit; background: #FEE2E2; color: #B91C1C; }
+@media (max-width: 640px) { [data-step="3"] .grid.cols-2 { grid-template-columns: 1fr; } }
