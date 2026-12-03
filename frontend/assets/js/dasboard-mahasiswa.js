@@ -29,7 +29,7 @@
 
   /* ---- State wizard ---- */
   const STEPS = ['Unduh Surat Peminjaman', 'Data Kegiatan', 'Gedung & Jadwal', 'Upload Proposal', 'Konfirmasi'];
-  const form = { gedung: null, ruangan: [], file: null };      // ruangan = daftar ruangan terpilih; kosong = Gedung Utuh
+  const form = { gedung: null, lantai: null, ruangan: [], file: null };      // ruangan = daftar ruangan terpilih; kosong = Gedung Utuh
   let step = 1, gedungList = [], sending = false;
   let activeRevisiId = null;
 
@@ -150,6 +150,7 @@
 
     // Default pilih gedung pertama
     form.gedung = gedungList[0];
+    updateLantaiDropdown(form.gedung);
     updateRuanganDropdown(form.gedung);
 
     boxGedung.appendChild(UI.dropdown({
@@ -157,6 +158,7 @@
       items: gedungList.map(labelGedung),
       onSelect: (v) => {
         form.gedung = gedungList.find((g) => labelGedung(g) === v) || null;
+        updateLantaiDropdown(form.gedung);                       // ganti gedung -> pilihan lantai ikut diperbarui
         updateRuanganDropdown(form.gedung);
         refreshHint();
       }
@@ -179,6 +181,50 @@
     ? `${g.nama_gedung} (${ruangan.map((r) => r.kode_ruangan).join(', ')})`
     : `${g.nama_gedung} (Gedung Utuh)`);
 
+  /* ---- Pilih Lantai ----
+     Daftar lantai diambil dari ruangan gedung terpilih. "Semua Lantai" menampilkan seluruh ruangan; memilih satu lantai
+     hanya mempersempit daftar ruangan pada dropdown berikutnya. Opsi "Gedung Utuh" selalu tersedia. */
+  const SEMUA_LANTAI = 'Semua Lantai';
+  const nomorLantai = (nama) => parseInt(String(nama).replace(/\D/g, ''), 10) || 0;
+
+  function daftarLantai(g) {
+    const peta = new Map();
+    ((g && g.ruangan) || []).forEach((r) => {
+      if (!r.lantai || r.lantai === '-') return;
+      peta.set(r.lantai, (peta.get(r.lantai) || 0) + 1);
+    });
+    return [...peta.entries()].map(([nama, jml]) => ({ nama, jml })).sort((a, b) => nomorLantai(a.nama) - nomorLantai(b.nama));
+  }
+
+  function updateLantaiDropdown(g) {
+    const box = $('dd-lantai'), info = $('info-lantai');
+    box.innerHTML = '';
+    info.textContent = '';
+    form.lantai = null;
+    const lantai = daftarLantai(g);
+
+    if (!lantai.length) {                                        // belum pilih gedung / gedung tanpa data lantai
+      box.innerHTML = `<div class="dropdown dd-mati"><button type="button" class="dropdown-btn" disabled>${g ? 'Gedung ini tidak memiliki data lantai' : 'Pilih gedung terlebih dahulu'}</button></div>`;
+      if (g) info.textContent = 'Semua ruangan gedung ini ditampilkan pada pilihan di bawah.';
+      return;
+    }
+
+    const ringkas = `${lantai.length} lantai • ${g.ruangan.length} ruangan`;
+    const labelItem = (l) => `${l.nama} (${l.jml} ruangan)`;
+    info.textContent = ringkas;
+    box.appendChild(UI.dropdown({
+      label: SEMUA_LANTAI,
+      items: [SEMUA_LANTAI, ...lantai.map(labelItem)],
+      onSelect: (v) => {
+        const l = lantai.find((x) => labelItem(x) === v) || null;
+        form.lantai = l ? l.nama : null;
+        info.textContent = l ? `Menampilkan ${l.jml} ruangan di ${l.nama}.` : ringkas;
+        updateRuanganDropdown(form.gedung);                      // daftar ruangan dipersempit sesuai lantai (pilihan ruangan direset)
+        refreshHint();
+      }
+    }));
+  }
+
   function updateRuanganDropdown(g) {
     const box = $('dd-ruangan');
     box.innerHTML = '';
@@ -189,7 +235,7 @@
 
     $('info-gedung').textContent = `${g.lokasi} • Jam Operasional: ${g.jam_operasional} ${g.wajib_proposal ? '• Proposal Wajib' : '• Proposal Opsional'}`;
 
-    const rList = g.ruangan || [];
+    const rList = (g.ruangan || []).filter((r) => !form.lantai || r.lantai === form.lantai);   // dipersempit oleh Pilih Lantai
     const terpilih = new Set();                                  // id_ruangan yang dicentang
 
     const opsi = (atribut, judul, sub) => `<li><label class="dd-opt"><input type="checkbox" ${atribut}>`
