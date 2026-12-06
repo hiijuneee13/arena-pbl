@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
   <link rel="stylesheet" href="../assets/css/pages/main.css">
   <link rel="stylesheet" href="../assets/css/pages/dashboard-mahasiswa.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <!-- #app diisi sidebar+header oleh shell.js; isi di bawah ini = konten halaman -->
@@ -59,6 +61,18 @@
           </div>
           <!-- Full-width (1 kolom penuh, selebar input "Nama Kegiatan"); ID input tidak berubah -->
           <div class="field"><label for="f-pj-kontak">Kontak WhatsApp / HP Penanggung Jawab <span class="wajib" title="Wajib diisi">*</span></label><input class="input" id="f-pj-kontak" maxlength="30" placeholder="08xxxxxxxxxx"></div>
+        </div>
+
+        <div style="margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #fff;">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 13px;">
+          <strong>Pilih Lokasi dari Peta Kampus</strong>
+            <div style="display: flex; gap: 12px; align-items: center;">
+              <span><i style="display:inline-block;width:10px;height:10px;background:#16a34a;border-radius:2px;margin-right:4px;"></i>Tersedia</span>
+              <span><i style="display:inline-block;width:10px;height:10px;background:#dc2626;border-radius:2px;margin-right:4px;"></i>Penuh</span>
+              <span><i style="display:inline-block;width:10px;height:10px;background:#2563eb;border-radius:2px;margin-right:4px;"></i>Dipilih</span>
+            </div>
+          </div>
+        <div id="peta-kampus" style="height: 340px; width: 100%; z-index: 1;"></div>
         </div>
 
         <!-- LANGKAH 3: Gedung & Jadwal (Dukungan Multi-Hari & Multi-Tempat) -->
@@ -220,7 +234,8 @@
   <script src="../assets/js/shell.js"></script>
   <script src="../assets/js/listtools.js"></script>
   <script src="../assets/js/timeline.js"></script>
+  <script src="../assets/js/peta-reservasi.js"></script>
   <script src="../assets/js/dasboard-mahasiswa.js"></script>
-<script src="../assets/js/responsive.js"></script>
+  <script src="../assets/js/responsive.js"></script>
 </body>
 </html>

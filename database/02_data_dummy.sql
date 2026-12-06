@@ -1,135 +1,170 @@
--- Dummy untuk demo
--- Semua akun memakai password: password123
--- (hash bcrypt; PHP password_verify() bisa langsung memakainya)
+-- QUERY TRUNCATED
+-- ============================================================================
+-- SEED DATA REALISTIS POLITEKNIK NEGERI MALANG (POLINEMA)
+-- Password seluruh akun: password123
+-- ============================================================================
 
-
--- 1. Jurusan
+-- 1. Jurusan (7 Jurusan Resmi di Polinema)
 INSERT INTO jurusan (id, nama) VALUES
-  (1, 'Teknik Sipil'),
-  (2, 'Teknik Mesin');
+  (1, 'Teknologi Informasi'),
+  (2, 'Teknik Elektro'),
+  (3, 'Teknik Mesin'),
+  (4, 'Teknik Sipil'),
+  (5, 'Teknik Kimia'),
+  (6, 'Akuntansi'),
+  (7, 'Administrasi Niaga');
 
 -- 2. Jabatan
 INSERT INTO jabatan (id, nama, cakupan) VALUES
-  (1, 'Dosen Pembimbing', 'organisasi'),
-  (2, 'Ketua BEM',        'global'),
-  (3, 'Ketua Jurusan',    'jurusan'),
-  (4, 'Wakil Direktur',   'global');
+  (1, 'Dosen Pembimbing',      'organisasi'),
+  (2, 'Ketua BEM',             'global'),
+  (3, 'Ketua Jurusan',         'jurusan'),
+  (4, 'Wakil Direktur III',    'global');
 
--- 3. Users (urutan id sesuai urutan baris di bawah ini)
+-- 3. Users
 INSERT INTO users (id, username, email, password_hash, nama, role) VALUES
-  (1,  'admin',       'admin@arena.ac.id',       '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Admin Kampus',         'admin'),
-  (2,  'hima_sipil',  'hima_sipil@arena.ac.id',  '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HIMA Teknik Sipil',    'pengaju'),
-  (3,  'ukm_musik',   'ukm_musik@arena.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'UKM Musik',            'pengaju'),
-  (4,  'dospem_budi', 'dospem_budi@arena.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dr. Budi Santoso',     'approver'),
-  (5,  'dospem_sari', 'dospem_sari@arena.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Sari Wulandari, M.T.', 'approver'),
-  (6,  'ketua_bem',   'ketua_bem@arena.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Rizky Pratama',        'approver'),
-  (7,  'kajur_sipil', 'kajur_sipil@arena.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Prof. Hendra Gunawan', 'approver'),
-  (8,  'kajur_mesin', 'kajur_mesin@arena.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dr. Ahmad Fauzi',      'approver'),
-  (9,  'wadir',       'wadir@arena.ac.id',       '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dr. Lestari Wijaya',   'approver'),
-  (10, 'satpam_andi', 'satpam_andi@arena.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Andi (Satpam)',        'satpam'),
-  (11, 'satpam_joko', 'satpam_joko@arena.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Joko (Satpam)',        'satpam'),
-  (12, 'satpam_rina', 'satpam_rina@arena.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Rina (Satpam)',        'satpam');
+  -- Admin
+  (1,  'admin_sarpras',  'sarpras@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Admin Sarpras Polinema',       'admin'),
 
--- 4. Approver (user_id lihat tabel users di atas)
+  -- Pengaju (OKI: Himpunan Mahasiswa Jurusan & UKM Polinema)
+  (2,  'hmti_polinema',  'hmti@student.polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HMTI Polinema',                'pengaju'),
+  (3,  'hme_polinema',   'hme@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HME Polinema',                 'pengaju'),
+  (4,  'hmm_polinema',   'hmm@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HMM Polinema',                 'pengaju'),
+  (5,  'hms_polinema',   'hms@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HMS Polinema',                 'pengaju'),
+  (6,  'ukm_rispol',     'rispol@student.polinema.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'UKM Riset Polinema (RISPOL)',  'pengaju'),
+  (7,  'ukm_wri',        'wri@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Workshop Riset Informatika',   'pengaju'),
+  (8,  'ukm_opa',        'ganendra@student.polinema.ac.id','$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'UKM OPA Ganendra Giri',        'pengaju'),
+
+  -- Approver: Dosen Pembimbing (dospem1 .. dospem7)
+  (9,  'dospem1',        'dospem1@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 1 (HMTI)',    'approver'),
+  (10, 'dospem2',        'dospem2@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 2 (HME)',     'approver'),
+  (11, 'dospem3',        'dospem3@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 3 (HMM)',     'approver'),
+  (12, 'dospem4',        'dospem4@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 4 (HMS)',     'approver'),
+  (13, 'dospem5',        'dospem5@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 5 (RISPOL)',  'approver'),
+  (14, 'dospem6',        'dospem6@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 6 (WRI)',     'approver'),
+  (15, 'dospem7',        'dospem7@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 7 (OPA)',     'approver'),
+
+  -- Approver: Pejabat Struktural & BEM
+  (16, 'ketua_bem',      'bem@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Presiden BEM Polinema',        'approver'),
+  (17, 'kajur_jti',      'kajur.jti@polinema.ac.id',      '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan JTI',            'approver'),
+  (18, 'kajur_elektro',  'kajur.elektro@polinema.ac.id',  '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan Teknik Elektro', 'approver'),
+  (19, 'kajur_mesin',    'kajur.mesin@polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan Teknik Mesin',   'approver'),
+  (20, 'kajur_sipil',    'kajur.sipil@polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan Teknik Sipil',   'approver'),
+  (21, 'wadir3',         'wadir3@polinema.ac.id',         '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Wakil Direktur III',           'approver'),
+
+  -- Satpam (Berbasis Akun Pos Jaga per Area/Gedung)
+  (22, 'pos_satpam_sipil',   'pos.sipil@polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Gedung Sipil & JTI', 'satpam'),
+  (23, 'pos_satpam_graha',   'pos.graha@polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Graha & Aula',       'satpam'),
+  (24, 'pos_satpam_bengkel', 'pos.bengkel@polinema.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Area Mesin & Elektro','satpam'),
+  (25, 'pos_satpam_utama',   'pos.utama@polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Gerbang Utama & AS', 'satpam');
+
+-- 4. Approver
 INSERT INTO approver (user_id, jabatan_id, jurusan_id) VALUES
-  (4, 1, NULL),
-  (5, 1, NULL),
-  (6, 2, NULL),
-  (7, 3, 1),
-  (8, 3, 2),
-  (9, 4, NULL);
+  -- Dospem (cakupan organisasi -> jurusan_id NULL)
+  (9,  1, NULL),
+  (10, 1, NULL),
+  (11, 1, NULL),
+  (12, 1, NULL),
+  (13, 1, NULL),
+  (14, 1, NULL),
+  (15, 1, NULL),
+  -- Ketua BEM (global)
+  (16, 2, NULL),
+  -- Kajur (cakupan jurusan -> terikat jurusan_id)
+  (17, 3, 1),
+  (18, 3, 2),
+  (19, 3, 3),
+  (20, 3, 4),
+  -- Wadir III (global)
+  (21, 4, NULL);
 
 -- 5. Satpam
 INSERT INTO satpam (user_id) VALUES
-  (10),
-  (11),
-  (12);
+  (22),
+  (23),
+  (24),
+  (25);
 
 -- 6. Organisasi
 INSERT INTO organisasi (user_id, nama, dosen_pembimbing_id) VALUES
-  (2, 'Himpunan Mahasiswa Teknik Sipil', 4),
-  (3, 'UKM Musik',                       5);
+  (2, 'Himpunan Mahasiswa Teknologi Informasi (HMTI)', 9),
+  (3, 'Himpunan Mahasiswa Elektro (HME)',              10),
+  (4, 'Himpunan Mahasiswa Mesin (HMM)',                11),
+  (5, 'Himpunan Mahasiswa Sipil (HMS)',                12),
+  (6, 'UKM Riset Polinema (RISPOL)',                   13),
+  (7, 'Workshop Riset Informatika (WRI)',              14),
+  (8, 'UKM OPA Ganendra Giri',                         15);
 
--- 7. Gedung (jurusan_id: 1 = Teknik Sipil, 2 = Teknik Mesin)
+-- 7. Gedung (Nama Gedung Asli Polinema)
 INSERT INTO gedung (id, nama, jurusan_id, jam_buka, jam_tutup, wajib_proposal) VALUES
-  (1, 'Gedung Sipil', 1,  '07:00', '21:00', TRUE),
-  (2, 'Gedung Mesin', 2,  '07:00', '21:00', TRUE),
-  (3, 'Graha',        NULL, '07:00', '22:00', TRUE);
+  (1, 'Gedung Teknik Sipil (Lantai 5-8 JTI)', 1,    '07:00', '21:00', TRUE),
+  (2, 'Gedung Teknik Sipil (Lantai 1-4)',     4,    '07:00', '21:00', TRUE),
+  (3, 'Gedung Teknik Elektro (AG/AH)',        2,    '07:00', '21:00', TRUE),
+  (4, 'Gedung Teknik Mesin (AI/AJ)',          3,    '07:00', '21:00', TRUE),
+  (5, 'Graha Polinema',                       NULL, '07:00', '22:00', TRUE),
+  (6, 'Gedung AA (Auditorium & Ruang Rapat)', NULL, '07:00', '21:00', TRUE),
+  (7, 'Gedung AS (Pusat Kegiatan Mahasiswa)', NULL, '07:00', '22:00', FALSE);
 
--- 8. Lantai Gedung Sipil (gedung_id = 1)
+-- 8. Lantai
 INSERT INTO lantai (id, gedung_id, nomor) VALUES
-  (1, 1, 1),
-  (2, 1, 2),
-  (3, 1, 3),
-  (4, 1, 4),
-  (5, 1, 5),
-  (6, 1, 6),
-  (7, 1, 7),
-  (8, 1, 8);
+  -- Gedung Sipil JTI (gedung_id = 1)
+  (1,  1, 5),
+  (2,  1, 6),
+  (3,  1, 7),
+  (4,  1, 8),
+  -- Gedung Sipil (gedung_id = 2)
+  (5,  2, 1),
+  (6,  2, 2),
+  (7,  2, 3),
+  -- Gedung Elektro (gedung_id = 3)
+  (8,  3, 1),
+  (9,  3, 2),
+  -- Gedung Mesin (gedung_id = 4)
+  (10, 4, 1),
+  (11, 4, 2),
+  -- Graha Polinema (gedung_id = 5)
+  (12, 5, 1),
+  (13, 5, 2),
+  -- Gedung AA (gedung_id = 6)
+  (14, 6, 1),
+  (15, 6, 2),
+  -- Gedung AS (gedung_id = 7)
+  (16, 7, 1),
+  (17, 7, 2);
 
--- 9. Lantai Gedung Mesin (gedung_id = 2)
-INSERT INTO lantai (id, gedung_id, nomor) VALUES
-  (9,  2, 1),
-  (10, 2, 2);
-
--- 10. Ruangan Gedung Sipil: tiap lantai 3 ruangan (kapasitas 40)
+-- 9. Ruangan (Penamaan Kelas, Lab, dan Aula Khas Polinema)
 INSERT INTO ruangan (id, gedung_id, lantai_id, nama, kapasitas) VALUES
-  (1,  1, 1, 'R.101', 40),
-  (2,  1, 1, 'R.102', 40),
-  (3,  1, 1, 'R.103', 40),
-  (4,  1, 2, 'R.201', 40),
-  (5,  1, 2, 'R.202', 40),
-  (6,  1, 2, 'R.203', 40),
-  (7,  1, 3, 'R.301', 40),
-  (8,  1, 3, 'R.302', 40),
-  (9,  1, 3, 'R.303', 40),
-  (10, 1, 4, 'R.401', 40),
-  (11, 1, 4, 'R.402', 40),
-  (12, 1, 4, 'R.403', 40),
-  (13, 1, 5, 'R.501', 40),
-  (14, 1, 5, 'R.502', 40),
-  (15, 1, 5, 'R.503', 40),
-  (16, 1, 6, 'R.601', 40),
-  (17, 1, 6, 'R.602', 40),
-  (18, 1, 6, 'R.603', 40),
-  (19, 1, 7, 'R.701', 40),
-  (20, 1, 7, 'R.702', 40),
-  (21, 1, 7, 'R.703', 40),
-  (22, 1, 8, 'R.801', 40),
-  (23, 1, 8, 'R.802', 40),
-  (24, 1, 8, 'R.803', 40);
+  -- Gedung Sipil JTI (gedung_id = 1)
+  (1,  1, 1,  'RT.01 (Ruang Teori 5.1)',        40),
+  (2,  1, 1,  'LPR.01 (Lab Pemrograman 1)',     36),
+  (3,  1, 2,  'RT.05 (Ruang Teori 6.1)',        40),
+  (4,  1, 2,  'LSI.01 (Lab Sistem Informasi)',   36),
+  (5,  1, 3,  'LJK.01 (Lab Jaringan Komputer)',  36),
+  (6,  1, 3,  'Ruang Rapat JTI Lt. 7',          30),
+  (7,  1, 4,  'Auditorium JTI Lt. 8',           120),
 
--- 11. Ruangan Gedung Mesin: tiap lantai 2 ruangan (kapasitas 30)
-INSERT INTO ruangan (id, gedung_id, lantai_id, nama, kapasitas) VALUES
-  (25, 2, 9,  'M.101', 30),
-  (26, 2, 9,  'M.102', 30),
-  (27, 2, 10, 'M.201', 30),
-  (28, 2, 10, 'M.202', 30);
+  -- Gedung Sipil (gedung_id = 2)
+  (8,  2, 5,  'RS.101 (Ruang Kelas Sipil)',     40),
+  (9,  2, 6,  'Lab Uji Bahan & Beton',          30),
+  (10, 2, 7,  'Aula Teknik Sipil Lt. 3',        100),
 
--- 12. Alur persetujuan per gedung
-INSERT INTO alur_persetujuan (gedung_id, urutan, jabatan_id) VALUES
-  (1, 1, 1),
-  (1, 2, 2),
-  (1, 3, 3),
-  (1, 4, 4),
-  (2, 1, 1),
-  (2, 2, 3),
-  (3, 1, 1),
-  (3, 2, 4);
+  -- Gedung Elektro (gedung_id = 3)
+  (11, 3, 8,  'AG.101 (Ruang Teori Elektro)',   40),
+  (12, 3, 9,  'AH.202 (Lab Sistem Kontrol)',    30),
 
--- 13. Penugasan satpam ke gedung
-INSERT INTO satpam_gedung (satpam_id, gedung_id) VALUES
-  (10, 1),
-  (10, 2),
-  (11, 3),
-  (12, 2);
-  
+  -- Gedung Mesin (gedung_id = 4)
+  (13, 4, 10, 'AI.101 (Ruang Teori Mesin)',     40),
+  (14, 4, 11, 'AJ.201 (Lab CAD/CAM)',           30),
 
--- 14. Sinkronkan sequence SERIAL setelah INSERT dengan id eksplisit di atas,
---     supaya INSERT berikutnya (tanpa id) tidak bentrok primary key.
-SELECT setval(pg_get_serial_sequence('jurusan', 'id'), (SELECT max(id) FROM jurusan));
-SELECT setval(pg_get_serial_sequence('jabatan', 'id'), (SELECT max(id) FROM jabatan));
-SELECT setval(pg_get_serial_sequence('users',   'id'), (SELECT max(id) FROM users));
-SELECT setval(pg_get_serial_sequence('gedung',  'id'), (SELECT max(id) FROM gedung));
-SELECT setval(pg_get_serial_sequence('lantai',  'id'), (SELECT max(id) FROM lantai));
-SELECT setval(pg_get_serial_sequence('ruangan', 'id'), (SELECT max(id) FROM ruangan));
+  -- Graha Polinema (gedung_id = 5)
+  (15, 5, 12, 'Main Hall Graha Polinema',       1500),
+  (16, 5, 12, 'Selasar Barat Graha',            200),
+  (17, 5, 13, 'Ruang VIP Graha Lt. 2',          50),
+
+  -- Gedung AA (gedung_id = 6)
+  (18, 6, 14, 'Lobby Utama Gedung AA',          100),
+  (19, 6, 15, 'Auditorium Gedung AA Lt. 2',     250),
+
+  -- Gedung AS / Kesekretariatan OKI (gedung_id = 7)
+  (20, 7, 16, 'Aula Gedung AS Lt. 1',           150),
+  (21, 7, 17, 'Ruang Sidang BEM / DPM Lt. 2',   60);

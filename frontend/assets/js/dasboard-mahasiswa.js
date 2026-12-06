@@ -1,11 +1,12 @@
 /* =====================================================================
    dasboard-mahasiswa.js - Wizard 5 Langkah & Riwayat Pengajuan
    Fitur Lengkap:
-     - Multi-Tempat (Gedung Utuh vs Ruangan)
-     - Multi-Hari (Tanggal Mulai s/d Tanggal Selesai)
-     - Penanggung Jawab Acara (Nama, NIM & No HP/WA)
-     - Versioning Proposal & Alur Lanjut dari Tahap Peminta Revisi
-     - QR Code Resmi saat Disetujui
+- Multi-Tempat (Gedung Utuh vs Ruangan)
+- Multi-Hari (Tanggal Mulai s/d Tanggal Selesai)
+- Penanggung Jawab Acara (Nama, NIM & No HP/WA)
+- Versioning Proposal & Alur Lanjut dari Tahap Peminta Revisi
+- QR Code Resmi saat Disetujui
+- Pemilihan Gedung Interaktif via Peta PostGIS (Leaflet)
    ===================================================================== */
 (function () {
   'use strict';
@@ -22,19 +23,24 @@
   $('tpl-title').textContent = `Surat Peminjaman Tempat - ${org.nama_organisasi.split(' - ')[0]}`;
   $('f-org').value = org.nama_organisasi + (org.tipe ? ` (${org.tipe})` : '');
   $('f-pemohon').value = `${user.nama} (${user.email})`;
-  
+
   const todayYmd = API.ymd(new Date());
   $('f-mulai').value = '08:00';
   $('f-selesai').value = '17:00';
 
+  /* ---- Helper Sinkronisasi Peta PostGIS ---- */
+  function muatPetaGedung() {
+    if (typeof PetaReservasi === 'undefined') return;
+    const tglM = val('f-tgl-mulai') || todayYmd;
+    const tglS = val('f-tgl-selesai') || tglM;
+    const jM   = val('f-mulai') || '08:00';
+    const jS   = val('f-selesai') || '17:00';
+    PetaReservasi.muatData(`${tglM} ${jM}:00`, `${tglS} ${jS}:00`);
+  }
+
   /* ---- State wizard ---- */
   const STEPS = ['Unduh Surat Peminjaman', 'Data Kegiatan', 'Gedung & Jadwal', 'Upload Proposal', 'Konfirmasi'];
-<<<<<<< Updated upstream
-  const form = { gedung: null, lantai: null, ruangan: [], file: null };      // ruangan = daftar ruangan terpilih; kosong = Gedung Utuh
-=======
   const form = { gedung: null, lantai: null, ruangan: [], fasilitas: [], file: null };
-  // lantai: null = belum dipilih | UTUH = "Seluruh Lantai" (gedung utuh) | 'Lantai N'; ruangan kosong + lantai UTUH = Gedung Utuh
->>>>>>> Stashed changes
   let step = 1, gedungList = [], sending = false;
   let activeRevisiId = null;
 
@@ -55,15 +61,15 @@
     document.querySelectorAll('.step-panel').forEach((p) => p.classList.toggle('active', +p.dataset.step === n));
     $('btn-back').style.visibility = n === 1 ? 'hidden' : 'visible';
     $('btn-next').textContent = n === 5 ? 'Kirim Pengajuan >' : 'Lanjut >';
+
+    if (n === 3 && typeof PetaReservasi !== 'undefined') {
+      PetaReservasi.refreshUkuran();
+      muatPetaGedung();
+    }
     if (n === 5) renderConfirm();
   }
 
-  /* ---- Kalender (Flatpickr): kunci tanggal lewat & tanggal yang sudah penuh ----
-     Nilai input tetap 'YYYY-MM-DD' (altInput hanya tampilan), jadi val('f-tgl-...') dan validasi lain tidak berubah.
-     - minDate "today": tanggal sebelum hari ini abu-abu & tidak bisa diklik.
-     - Tanggal Selesai tidak bisa lebih awal dari Tanggal Mulai, dan tidak melewati tanggal penuh berikutnya.
-     - Tanggal penuh (seluruh jam operasional terisi) untuk gedung/ruangan terpilih diambil dari backend dan dinonaktifkan;
-       tanggal yang baru terisi sebagian tetap bisa dipilih (diberi titik), bentrok jamnya dicek oleh cek ketersediaan. */
+  /* ---- Kalender (Flatpickr) ---- */
   let tglPenuh = new Set(), tglSebagian = new Set();
   let fpMulai = null, fpSelesai = null;
 
@@ -83,7 +89,6 @@
     fpMulai = flatpickr('#f-tgl-mulai', Object.assign(dasar(), { defaultDate: todayYmd }));
     fpSelesai = flatpickr('#f-tgl-selesai', Object.assign(dasar(), { defaultDate: todayYmd }));
   } else {
-    // CDN tidak termuat: pakai input tanggal bawaan browser (batas hari ini tetap berlaku)
     ['f-tgl-mulai', 'f-tgl-selesai'].forEach((id) => { $(id).type = 'date'; $(id).min = todayYmd; $(id).value = todayYmd; });
   }
 
@@ -92,7 +97,6 @@
     if (fp) fp.setDate(ymd, false); else $(which === 'mulai' ? 'f-tgl-mulai' : 'f-tgl-selesai').value = ymd;
   }
 
-  // Batas Tanggal Selesai: >= Tanggal Mulai dan sebelum tanggal penuh berikutnya. Mengembalikan tanggal maksimum ('' = bebas).
   function aturBatasSelesai() {
     const m = val('f-tgl-mulai');
     const berikut = m ? [...tglPenuh].filter((d) => d > m).sort()[0] : null;
@@ -102,18 +106,16 @@
     return maks;
   }
 
-  // Menjaga pasangan tanggal tetap valid setelah salah satunya berubah / data tanggal penuh diperbarui
   function rapikanTanggal() {
     const maks = aturBatasSelesai();
     const m = val('f-tgl-mulai'), sel = val('f-tgl-selesai');
     if (!sel || sel < m || (maks && sel > maks)) setTgl('selesai', m);
   }
 
-  // Dipanggil setelah daftar tanggal penuh baru diterima
   function terapkanTanggal() {
     if (fpMulai) { fpMulai.redraw(); fpSelesai.redraw(); }
     const m = val('f-tgl-mulai');
-    if (m && tglPenuh.has(m)) {                                  // tanggal yang sudah dipilih ternyata penuh -> geser ke hari bebas berikutnya
+    if (m && tglPenuh.has(m)) {
       let n = m, i = 0;
       do { n = geserHari(n, 1); } while (tglPenuh.has(n) && ++i < 400);
       setTgl('mulai', n);
@@ -125,7 +127,7 @@
 
   let kunciTanggal = '', seqTanggal = 0;
   async function muatTanggal(paksa) {
-    if (!tempatSiap()) {                                         // gedung/lantai/ruangan belum lengkap -> tanggal penuh dikosongkan
+    if (!tempatSiap()) {
       if (tglPenuh.size || tglSebagian.size) {
         tglPenuh = new Set(); tglSebagian = new Set(); kunciTanggal = '';
         if (fpMulai) { fpMulai.redraw(); fpSelesai.redraw(); }
@@ -138,22 +140,17 @@
     kunciTanggal = kunci;
     const seq = ++seqTanggal;
     const res = await API.tanggalTerpesan(form.gedung.id_gedung, ids);
-    if (seq !== seqTanggal) return;                              // pilihan sudah berganti, abaikan jawaban lama
+    if (seq !== seqTanggal) return;
     if (res.status !== 'success') { kunciTanggal = ''; return; }
     tglPenuh = new Set(res.data.tanggal_penuh || []);
     tglSebagian = new Set(res.data.tanggal_sebagian || []);
     terapkanTanggal();
   }
 
-  /* ---- Pilihan Bertingkat: Gedung -> Lantai -> Ruangan & Fasilitas ----
-     Tahap 2 (lantai) aktif setelah gedung dipilih; tahap 3 (ruangan & fasilitas, checkbox) aktif setelah lantai dipilih.
-     "Seluruh Lantai (Gedung Utuh)" = meminjam seluruh gedung. Di tiap lantai tersedia opsi cepat
-     "Seluruh Ruangan & Fasilitas di Lantai Ini". */
+  /* ---- Pilihan Bertingkat: Gedung -> Lantai -> Ruangan & Fasilitas ---- */
   const UTUH = 'Seluruh Lantai (Gedung Utuh)';
-  const labelGedung = (g) => g.nama_gedung;                        // nama saja; kapasitas ditampilkan per ruangan
-  // Fasilitas (Toilet per lantai + peralatan umum) berasal dari tabel `fasilitas` lewat fasilitas_gedung.php.
-  // form.fasilitas berisi objek { id, nama, jenis, terikat_lokasi }.
-  const fasilitasCache = new Map();                              // id_gedung -> { per_lantai, umum }
+  const labelGedung = (g) => g.nama_gedung;
+  const fasilitasCache = new Map();
   const nomorLantai = (l) => (l === '-' ? '-' : String(parseInt(String(l).replace(/\D/g, ''), 10)));
   async function muatFasilitas(g) {
     if (!fasilitasCache.has(g.id_gedung)) {
@@ -162,15 +159,11 @@
     }
     return fasilitasCache.get(g.id_gedung);
   }
-  // Fasilitas pada satu lantai: toilet/peralatan lantai itu + peralatan umum gedung
   const fasilitasLantai = (data, lantai) => [...((data.per_lantai || {})[nomorLantai(lantai)] || []), ...(data.umum || [])];
-  let ruanganUI = null;                                         // { setTersedia(daftar, utuhTersedia) } milik panel yang tampil
+  let ruanganUI = null;
 
   const tempatSiap = () => !!(form.gedung && form.lantai && (form.lantai === UTUH || form.ruangan.length));
 
-  const ringkasRuangan = (nama) => (nama.length <= 3 ? nama.join(', ') : `${nama.slice(0, 3).join(', ')} +${nama.length - 3} lainnya`);
-
-  // Dropdown yang belum bisa dipakai (menunggu tahap sebelumnya)
   function dropdownMati(teks) {
     const el = document.createElement('div');
     el.className = 'dropdown dd-mati';
@@ -189,37 +182,36 @@
       return;
     }
 
-<<<<<<< Updated upstream
-    // Default pilih gedung pertama
-    form.gedung = gedungList[0];
-    updateLantaiDropdown(form.gedung);
-    updateRuanganDropdown(form.gedung);
-
-=======
->>>>>>> Stashed changes
     boxGedung.appendChild(UI.dropdown({
       label: 'Pilih gedung',
       items: gedungList.map(labelGedung),
-<<<<<<< Updated upstream
-      onSelect: (v) => {
-        form.gedung = gedungList.find((g) => labelGedung(g) === v) || null;
-        updateLantaiDropdown(form.gedung);                       // ganti gedung -> pilihan lantai ikut diperbarui
-        updateRuanganDropdown(form.gedung);
-        refreshHint();
-      }
-=======
       onSelect: (v) => pilihGedung(gedungList.find((g) => labelGedung(g) === v) || null)
->>>>>>> Stashed changes
     }));
     pilihGedung(null);
   }
 
-  // Tahap 1 selesai -> reset tahap 2 & 3, lalu bangun dropdown lantai untuk gedung terpilih
+  // Dipanggil dari PetaReservasi saat user klik "Pilih Lokasi Ini" di popup peta
+  window.pilihGedungDariPeta = (gedungId) => {
+    const g = gedungList.find((x) => Number(x.id_gedung) === Number(gedungId)) || null;
+    if (!g) {
+      UI.toast('Gedung tidak ditemukan dalam daftar gedung aktif.', 'bad');
+      return;
+    }
+    const btnDd = $('dd-tempat').querySelector('.dropdown-btn, button');
+    if (btnDd) btnDd.textContent = labelGedung(g);
+
+    pilihGedung(g);
+    UI.toast(`Lokasi dipilih: ${g.nama_gedung}`, 'ok');
+  };
+
   function pilihGedung(g) {
     form.gedung = g; form.lantai = null; form.ruangan = []; form.fasilitas = [];
     ruanganUI = null;
     $('chip-terpilih').innerHTML = '';
-    if (g) muatFasilitas(g);                                     // prefetch daftar fasilitas gedung ini
+    if (typeof PetaReservasi !== 'undefined') {
+      PetaReservasi.sorotGedung(g ? Number(g.id_gedung) : null);
+    }
+    if (g) muatFasilitas(g);
     $('info-gedung').textContent = g
       ? `${g.lokasi} • Jam Operasional: ${g.jam_operasional} ${g.wajib_proposal ? '• Proposal Wajib' : '• Proposal Opsional'}`
       : '';
@@ -233,7 +225,6 @@
       return;
     }
 
-    // Lantai diambil dari data ruangan gedung (urut numerik; ruangan tanpa lantai dikelompokkan sebagai "Area Umum")
     const lantaiList = [...new Set((g.ruangan || []).map((r) => r.lantai || '-'))]
       .sort((x, y) => (parseInt(x.replace(/\D/g, ''), 10) || 0) - (parseInt(y.replace(/\D/g, ''), 10) || 0));
     const labelLantai = (l) => (l === '-' ? 'Area Umum (Tanpa Lantai)' : l);
@@ -249,78 +240,12 @@
     refreshHint();
   }
 
-<<<<<<< Updated upstream
-  /* Dropdown ruangan multi-pilih: "Gedung Utuh" ATAU beberapa ruangan (checkbox).
-     form.ruangan = ruangan yang dicentang; kosong berarti Gedung Utuh. Memilih Gedung Utuh menghapus centang
-     ruangan satuan, dan mencentang ruangan satuan melepas Gedung Utuh (selalu ada satu pilihan yang aktif). */
-  const UTUH = 'Gedung Utuh (Semua Ruang)';
-  let ruanganUI = null;                                         // { setTersedia(daftar, utuhTersedia) } milik dropdown yang tampil
-
-  const ringkasRuangan = (nama) => {
-    if (!nama.length) return UTUH;
-    return nama.length <= 3 ? nama.join(', ') : `${nama.slice(0, 3).join(', ')} +${nama.length - 3} lainnya`;
-  };
-  const teksTempat = (g, ruangan) => (ruangan.length
-    ? `${g.nama_gedung} (${ruangan.map((r) => r.kode_ruangan).join(', ')})`
-    : `${g.nama_gedung} (Gedung Utuh)`);
-
-  /* ---- Pilih Lantai ----
-     Daftar lantai diambil dari ruangan gedung terpilih. "Semua Lantai" menampilkan seluruh ruangan; memilih satu lantai
-     hanya mempersempit daftar ruangan pada dropdown berikutnya. Opsi "Gedung Utuh" selalu tersedia. */
-  const SEMUA_LANTAI = 'Semua Lantai';
-  const nomorLantai = (nama) => parseInt(String(nama).replace(/\D/g, ''), 10) || 0;
-
-  function daftarLantai(g) {
-    const peta = new Map();
-    ((g && g.ruangan) || []).forEach((r) => {
-      if (!r.lantai || r.lantai === '-') return;
-      peta.set(r.lantai, (peta.get(r.lantai) || 0) + 1);
-    });
-    return [...peta.entries()].map(([nama, jml]) => ({ nama, jml })).sort((a, b) => nomorLantai(a.nama) - nomorLantai(b.nama));
-  }
-
-  function updateLantaiDropdown(g) {
-    const box = $('dd-lantai'), info = $('info-lantai');
-    box.innerHTML = '';
-    info.textContent = '';
-    form.lantai = null;
-    const lantai = daftarLantai(g);
-
-    if (!lantai.length) {                                        // belum pilih gedung / gedung tanpa data lantai
-      box.innerHTML = `<div class="dropdown dd-mati"><button type="button" class="dropdown-btn" disabled>${g ? 'Gedung ini tidak memiliki data lantai' : 'Pilih gedung terlebih dahulu'}</button></div>`;
-      if (g) info.textContent = 'Semua ruangan gedung ini ditampilkan pada pilihan di bawah.';
-      return;
-    }
-
-    const ringkas = `${lantai.length} lantai • ${g.ruangan.length} ruangan`;
-    const labelItem = (l) => `${l.nama} (${l.jml} ruangan)`;
-    info.textContent = ringkas;
-    box.appendChild(UI.dropdown({
-      label: SEMUA_LANTAI,
-      items: [SEMUA_LANTAI, ...lantai.map(labelItem)],
-      onSelect: (v) => {
-        const l = lantai.find((x) => labelItem(x) === v) || null;
-        form.lantai = l ? l.nama : null;
-        info.textContent = l ? `Menampilkan ${l.jml} ruangan di ${l.nama}.` : ringkas;
-        updateRuanganDropdown(form.gedung);                      // daftar ruangan dipersempit sesuai lantai (pilihan ruangan direset)
-        refreshHint();
-      }
-    }));
-  }
-
-  function updateRuanganDropdown(g) {
-    const box = $('dd-ruangan');
-    box.innerHTML = '';
-    form.ruangan = [];
-=======
   function renderPanelKosong(teks) {
     $('dd-ruangan').innerHTML = `<div class="pilih-panel pilih-mati">${esc(teks)}</div>`;
     $('info-ruangan').textContent = '';
->>>>>>> Stashed changes
     ruanganUI = null;
   }
 
-  // Tahap 2 selesai -> bangun panel checkbox ruangan & fasilitas untuk lantai tsb (atau pemberitahuan Gedung Utuh)
   async function pilihLantai(g, lantai, lantaiList) {
     form.lantai = lantai; form.ruangan = []; form.fasilitas = []; ruanganUI = null;
     $('chip-terpilih').innerHTML = '';
@@ -333,18 +258,12 @@
       return;
     }
 
-<<<<<<< Updated upstream
-    const rList = (g.ruangan || []).filter((r) => !form.lantai || r.lantai === form.lantai);   // dipersempit oleh Pilih Lantai
-    const terpilih = new Set();                                  // id_ruangan yang dicentang
-=======
     const rList = (g.ruangan || []).filter((r) => (r.lantai || '-') === lantai);
     const dataFas = await muatFasilitas(g);
-    if (form.gedung !== g || form.lantai !== lantai) return;     // pilihan berubah selagi menunggu data
+    if (form.gedung !== g || form.lantai !== lantai) return;
     const fList = fasilitasLantai(dataFas, lantai);
     const rTerpilih = new Set(), fTerpilih = new Set();
->>>>>>> Stashed changes
 
-    // Satu baris: [checkbox] [nama (+ keterangan kecil)] [kapasitas / meta] [badge Terisi | Tersedia]
     const opsi = (atribut, judul, meta, sub) => `<li class="pilih-row"><label class="dd-opt"><input type="checkbox" ${atribut}>`
       + `<span class="dd-txt"><b>${esc(judul)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`
       + `<span class="dd-meta">${meta ? esc(meta) : ''}</span>`
@@ -370,7 +289,7 @@
       form.fasilitas = fList.filter((f) => fTerpilih.has(String(f.id)));
       cbRuang.forEach((c) => { c.checked = rTerpilih.has(c.value); c.closest('li').classList.toggle('sel', c.checked); });
       cbFas.forEach((c) => { c.checked = fTerpilih.has(c.value); c.closest('li').classList.toggle('sel', c.checked); });
-      const semua = rList.length > 0 && rTerpilih.size === rList.length && fTerpilih.size === fList.length;   // (fList kosong -> 0 === 0)
+      const semua = rList.length > 0 && rTerpilih.size === rList.length && fTerpilih.size === fList.length;
       cbAll.checked = semua;
       cbAll.closest('li').classList.toggle('sel', semua);
       $('chip-terpilih').innerHTML = [...form.ruangan.map((r) => r.kode_ruangan), ...form.fasilitas.map((f) => f.nama)]
@@ -384,7 +303,7 @@
 
     menu.addEventListener('change', (e) => {
       const c = e.target;
-      if (c === cbAll) {                                         // opsi cepat: semua ruangan + semua fasilitas lantai ini
+      if (c === cbAll) {
         rTerpilih.clear(); fTerpilih.clear();
         if (c.checked) { rList.forEach((r) => rTerpilih.add(String(r.id_ruangan))); fList.forEach((f) => fTerpilih.add(String(f.id))); }
       } else {
@@ -394,18 +313,16 @@
       sync();
     });
 
-    // Tanda "Terisi" pada ruangan, dari hasil cek ketersediaan terakhir (tidak menonaktifkan pilihan)
     ruanganUI = {
       setTersedia(daftar, bentrokFasilitas) {
         const peta = new Map((daftar || []).map((x) => [String(x.id_ruangan), x.tersedia]));
-        const tandai = (c, status) => {                          // status: 'terisi' | 'ok' | null
+        const tandai = (c, status) => {
           const lb = c.closest('label');
           lb.querySelector('.dd-tag-terisi').hidden = status !== 'terisi';
           lb.querySelector('.dd-tag-ok').hidden = status !== 'ok';
         };
         cbRuang.forEach((c) => { const t = peta.get(c.value); tandai(c, t === false ? 'terisi' : t === true ? 'ok' : null); });
         const terisi = new Set((bentrokFasilitas || []).flatMap((b) => (b.fasilitas || []).map((f) => String(f.id))));
-        // hanya fasilitas terikat lokasi (Toilet) yang punya status; peralatan umum tidak diperiksa
         cbFas.forEach((c) => tandai(c, terisi.has(c.value) ? 'terisi' : c.hasAttribute('data-terikat') ? 'ok' : null));
       }
     };
@@ -416,16 +333,13 @@
     refreshHint();
   }
 
-  /* ---- Tampilan lokasi terstruktur: Gedung / Lantai / Ruangan & Fasilitas ----
-     Dipakai di ringkasan (Langkah 5), Riwayat Pengajuan, tabel Jadwal Aktif Hari Ini, dan detail jadwal.
-     Satu "lokasi" = { gedung, lantai, utuh, ruangan: [nama], fasilitas: [nama] }. */
+  /* ---- Tampilan lokasi terstruktur ---- */
   const labelLantai = (l) => (!l ? '-' : l === '-' ? 'Area Umum' : l);
   const tagLokasi = (t, kelas) => `<span class="tag${kelas ? ' ' + kelas : ''}">${esc(t)}</span>`;
   const isiRuanganFasilitas = (l) => (l.utuh
     ? tagLokasi('Seluruh ruangan & fasilitas gedung (termasuk toilet)', 'tag-utuh')
     : ([...l.ruangan.map((r) => tagLokasi(r)), ...l.fasilitas.map((f) => tagLokasi(f, 'tag-fas'))].join('') || '<span class="muted">-</span>'));
 
-  // item = [{ gedung, lantai, ruangan: nama | null (gedung utuh) }] -> daftar lokasi, dikelompokkan per gedung + lantai
   function susunLokasi(item, fasilitas) {
     const grup = new Map();
     item.forEach((t) => {
@@ -435,7 +349,7 @@
       if (!utuh) grup.get(kunci).ruangan.push(t.ruangan);
     });
     const daftar = [...grup.values()].filter((g) => g.utuh || g.ruangan.length);
-    (fasilitas || []).forEach((f) => {                                                       // Toilet Lantai 5 -> kelompok Lantai 5; lainnya -> kelompok pertama
+    (fasilitas || []).forEach((f) => {
       const sasaran = daftar.find((g) => !g.utuh && g.lantai && g.lantai !== '-' && f.includes(g.lantai)) || daftar.find((g) => !g.utuh);
       if (sasaran) sasaran.fasilitas.push(f);
     });
@@ -448,7 +362,6 @@
       + `<div><dt>Ruangan &amp; Fasilitas</dt><dd class="tags">${isiRuanganFasilitas(l)}</dd></div></dl>`).join('')
     : '<span class="muted">-</span>');
 
-  // Satu baris jadwal per tempat (jadwal_acara.php) -> satu entri per acara + gedung, lengkap dengan daftar lokasi
   function kelompokJadwal(rows) {
     const peta = new Map();
     rows.forEach((j) => {
@@ -460,9 +373,6 @@
   }
 
   /* Pengecekan Ketersediaan & Bentrok */
-  // Pesan bentrok menyebut Gedung + Lantai + Ruangan/Fasilitas, mis.
-  // "Gedung Teknik Sipil, Lantai 5: R.501, R.502 sudah terisi oleh "Acara" (25 November 2026, 08.00 - 17.00)".
-  // Ruangan lain di lantai yang sama atau lantai lain tidak ikut bentrok; hanya Gedung Utuh yang memblokir semuanya.
   const tempatPilihan = () => `${form.gedung.nama_gedung}, ${form.lantai === UTUH ? 'Seluruh Lantai' : labelLantai(form.lantai)}`;
   const rincianBentrok = (daftar) => daftar.map((b) => {
     const waktu = `${UI.fmtTgl(b.tgl_acara)}, ${UI.fmtRentang(b.jam_mulai, b.jam_selesai)}`;
@@ -470,7 +380,6 @@
     return `${form.gedung.nama_gedung} (Gedung Utuh) sudah terisi oleh "${b.nama_acara}"${b.tempat_terpakai ? ` di ${b.tempat_terpakai}` : ''} (${waktu})`;
   }).join('; ');
 
-  // Fasilitas terikat lokasi (Toilet Lantai N) yang dipilih dan sudah dipakai acara lain
   const rincianBentrokFasilitas = (daftar) => (daftar || []).map((b) => {
     const dipilih = form.fasilitas.map((f) => String(f.id));
     const sama = (b.fasilitas || []).filter((f) => dipilih.includes(String(f.id))).map((f) => f.nama);
@@ -480,8 +389,6 @@
 
   const pesanBentrok = (d) => [rincianBentrok(d.bentrok || []), rincianBentrokFasilitas(d.bentrok_fasilitas)].filter(Boolean).join('; ');
 
-  // Fasilitas yang dikirim ke pengecekan: pilihan user + Toilet lantai ini (agar tanda "Terisi" tampil walau belum dicentang)
-  // (daftar id; toilet = fasilitas terikat lokasi pada lantai terpilih)
   const fasilitasCek = () => {
     if (!form.gedung || !form.lantai || form.lantai === UTUH) return [];
     const data = fasilitasCache.get(form.gedung.id_gedung);
@@ -489,11 +396,13 @@
     return [...new Set([...toilet, ...form.fasilitas.map((f) => f.id)])];
   };
 
-  let hintSeq = 0;                                               // hanya jawaban pengecekan terbaru yang boleh tampil
+  let hintSeq = 0;
   async function refreshHint() {
     const seq = ++hintSeq;
     const hint = $('jadwal-hint');
-    muatTanggal();                                               // gedung/ruangan berubah -> ambil ulang tanggal penuh
+    muatTanggal();
+    muatPetaGedung();
+
     if (!tempatSiap()) {
       hint.textContent = !form.gedung ? 'Pilih gedung, lantai, dan ruangan untuk melihat ketersediaan & jam operasional.'
         : !form.lantai ? 'Pilih lantai untuk melanjutkan.' : 'Pilih minimal satu ruangan pada lantai ini.';
@@ -597,7 +506,6 @@
     const btn = $('btn-unduh');
     if (btn.disabled) return;
     btn.disabled = true;
-    // karakter yang dilarang pada nama file diganti agar aman di semua sistem operasi
     const namaFile = `Surat Peminjaman Tempat - ${org.nama_organisasi.split(' - ')[0]}`.replace(/[\\/:*?"<>|]+/g, '-') + '.docx';
     UI.toast(`Mengunduh ${namaFile} ...`);
     const res = await API.unduhTemplate();
@@ -628,7 +536,6 @@
   ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('over'); }));
   dz.addEventListener('drop', (e) => setFile(e.dataTransfer.files[0]));
 
-  // Pilihan form saat ini dalam bentuk daftar lokasi (Gedung / Lantai / Ruangan & Fasilitas)
   const lokasiForm = () => susunLokasi(
     form.lantai === UTUH || !form.ruangan.length
       ? [{ gedung: form.gedung.nama_gedung, lantai: null, ruangan: null }]
@@ -637,7 +544,7 @@
 
   /* Langkah 5: Ringkasan */
   function renderConfirm() {
-    const tglText = val('f-tgl-mulai') === val('f-tgl-selesai') 
+    const tglText = val('f-tgl-mulai') === val('f-tgl-selesai')
       ? UI.fmtTgl(val('f-tgl-mulai'))
       : `${UI.fmtTgl(val('f-tgl-mulai'))} s/d ${UI.fmtTgl(val('f-tgl-selesai'))}`;
 
@@ -658,7 +565,6 @@
   async function submit() {
     sending = true; $('btn-next').disabled = true;
 
-    // satu baris tempat per ruangan terpilih (reservasi_item); tanpa ruangan = seluruh gedung
     const tempatArr = form.ruangan.length
       ? form.ruangan.map((r) => ({ id_gedung: form.gedung.id_gedung, id_ruangan: r.id_ruangan }))
       : [{ id_gedung: form.gedung.id_gedung, id_ruangan: null }];
@@ -694,15 +600,15 @@
   function resetWizard() {
     ['f-nama', 'f-deskripsi', 'f-pj-nama', 'f-pj-nim', 'f-pj-kontak'].forEach((id) => { $(id).value = ''; });
     form.file = null; fileEl.value = '';
-    if (form.gedung) pilihGedung(form.gedung);                   // lantai, ruangan & fasilitas kembali kosong
+    if (form.gedung) pilihGedung(form.gedung);
     dzText.textContent = 'Seret file proposal, atau klik untuk memilih file';
     go(1);
-    muatTanggal(true);                                           // pengajuan baru mengubah tanggal terpesan
+    muatTanggal(true);
     refreshHint();
   }
 
   /* ---- Riwayat Pengajuan & Tracker ---- */
-  let riw = [];                                                  // hasil riwayat (dipakai tombol "Lihat Catatan")
+  let riw = [];
   async function renderRiwayat() {
     const res = await API.riwayatReservasi();
     if (res.status !== 'success') {
@@ -737,7 +643,6 @@
 
   let riwayatBar = null;
 
-  // Menyaring + memotong halaman (di sisi klien), lalu menggambar kartu
   function gambarRiwayat() {
     const hasil = ListTools.paginate(riw, riwayatBar.state, {
       teks: (r) => [r.nama_acara, r.nomor_pengajuan, r.nama_gedung, r.penanggung_jawab_nama, ...(r.tempat || []).map((t) => `${t.lantai || ''} ${t.nama_ruangan}`), ...(r.fasilitas || [])].join(' '),
@@ -751,22 +656,19 @@
                  : '<div class="card empty">Belum ada pengajuan peminjaman. Mulai dari menu "Ajukan Peminjaman".</div>');
   }
 
-  // r.tempat (riwayat_reservasi.php): satu baris per ruangan; tipe_sewa 'Gedung Utuh' = seluruh gedung
   function lokasiRiwayat(r) {
     const item = (r.tempat || []).map((t) => ({ gedung: t.nama_gedung, lantai: t.lantai, ruangan: t.tipe_sewa === 'Gedung Utuh' || !t.id_ruangan ? null : t.nama_ruangan }));
     return susunLokasi(item.length ? item : [{ gedung: r.nama_gedung || '-', lantai: null, ruangan: null }], r.fasilitas);
   }
 
   function kartuRiwayat(r, i) {
-      const isMultiHari = r.tgl_mulai && r.tgl_selesai && r.tgl_mulai !== r.tgl_selesai;
-      const tglStr = isMultiHari ? `${UI.fmtTgl(r.tgl_mulai)} s/d ${UI.fmtTgl(r.tgl_selesai)}` : UI.fmtTgl(r.tgl_mulai || r.tgl_acara);
-      const isNeedRev = r.status_akhir === 'Need-Revision';
-      const isApproved = r.status_akhir === 'Approved';
+    const isMultiHari = r.tgl_mulai && r.tgl_selesai && r.tgl_mulai !== r.tgl_selesai;
+    const tglStr = isMultiHari ? `${UI.fmtTgl(r.tgl_mulai)} s/d ${UI.fmtTgl(r.tgl_selesai)}` : UI.fmtTgl(r.tgl_mulai || r.tgl_acara);
+    const isNeedRev = r.status_akhir === 'Need-Revision';
+    const isApproved = r.status_akhir === 'Approved';
+    const revLog = r.logs ? r.logs.filter((l) => l.status === 'Revision').pop() : null;
 
-      // Cari catatan revisi terakhir dari approver
-      const revLog = r.logs ? r.logs.filter((l) => l.status === 'Revision').pop() : null;
-
-      return `
+    return `
       <div class="card req reveal" style="--i:${i}">
         <h3>${esc(r.nama_acara)}</h3>${UI.badge(r.status_akhir)}
         <div class="meta"><span>${esc(tglStr)}</span><span>${esc(UI.fmtRentang(r.jam_mulai, r.jam_selesai))}</span></div>
@@ -787,7 +689,6 @@
       </div>`;
   }
 
-  /* Pengajuan masih bisa dibatalkan selama belum ditolak/dibatalkan; yang sudah disetujui hanya sebelum acara dimulai */
   function bolehBatal(r) {
     if (['Pending', 'In-Progress', 'Need-Revision'].includes(r.status_akhir)) return true;
     if (r.status_akhir !== 'Approved') return false;
@@ -804,12 +705,9 @@
     return `Sedang menunggu keputusan <b>${esc(nama || 'Tahap 1')}</b>.`;
   }
 
-  /* ---- Lihat Catatan: catatan yang ditulis tiap approver pada pengajuan ---- */
   const NAMA_KEPUTUSAN = { Approve: 'Disetujui', Revise: 'Revisi', Revision: 'Revisi', Reject: 'Ditolak' };
-  // nama tahap diringkas seperti di tampilan awal (BEM / Dosen Pembina / Ketua Jurusan / Wakil Direktur)
   const NAMA_APPROVER = { 'Presiden BEM': 'BEM', DosPem: 'Dosen Pembina', 'Dosen Pembina': 'Dosen Pembina', Kajur: 'Ketua Jurusan', 'Ketua Jurusan TI': 'Ketua Jurusan', Wadir: 'Wakil Direktur', 'Wakil Direktur III': 'Wakil Direktur' };
 
-  /* Delegasi Klik: Modal Revisi & Modal QR */
   document.addEventListener('click', (e) => {
     const btnCat = e.target.closest('[data-lihat-catatan]');
     if (btnCat) {
@@ -873,7 +771,6 @@
     }
   });
 
-  /* Submit Batalkan Peminjaman (POST mahasiswa/batalkan_reservasi.php) */
   let activeBatalId = null;
   $('btn-konfirmasi-batal').onclick = async () => {
     if (!activeBatalId) return;
@@ -887,7 +784,6 @@
     renderRiwayat();
   };
 
-  /* Submit Revisi Modal */
   $('btn-submit-revisi').onclick = async () => {
     const fileEl = $('rev-file');
     if (!fileEl.files || !fileEl.files[0]) {
@@ -914,29 +810,23 @@
     renderRiwayat();
   };
 
-  /* ---- Tab Jadwal Acara: peminjaman semua organisasi (tempat sudah dipinjam atau masih kosong) ----
-     API.jadwalAcara(); diperbarui otomatis tiap 30 detik selama menu ini terbuka.
-     Mendukung acara multi-hari (tgl_mulai s/d tgl_selesai). */
+  /* ---- Tab Jadwal Acara ---- */
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const SEMUA = 'Semua Gedung';
   const hariIni = () => API.ymd(new Date());
   const jd = { data: [], tgl: null, gedung: SEMUA, y: new Date().getFullYear(), m: new Date().getMonth(), aktif: false, dd: false };
-  // "HMTI - Himpunan Mahasiswa Teknologi Informasi" -> "Himpunan Mahasiswa Teknologi Informasi"
   const namaPeminjam = (n) => { const p = String(n || '-').split(' - '); return p.length > 1 ? p.slice(1).join(' - ') : p[0]; };
   const tglMulai = (j) => j.tgl_mulai || j.tgl_acara;
   const tglSelesai = (j) => j.tgl_selesai || j.tgl_mulai || j.tgl_acara;
-  const jatuhPada = (j, tgl) => tgl >= tglMulai(j) && tgl <= tglSelesai(j);          // acara multi-hari tampil di setiap harinya
+  const jatuhPada = (j, tgl) => tgl >= tglMulai(j) && tgl <= tglSelesai(j);
   const labelTgl = (j) => (tglMulai(j) === tglSelesai(j) ? UI.fmtTgl(tglMulai(j)) : `${UI.fmtTgl(tglMulai(j))} s/d ${UI.fmtTgl(tglSelesai(j))}`);
-  // disetujui: Akan Datang / Sedang Berlangsung / Selesai (dihitung dari rentang tanggal + jam); lainnya: status pengajuan
   const statusJadwal = (j) => {
     if (j.status_akhir !== 'Approved') return j.status_akhir;
-    // acara = satu rentang kontinu (tgl_mulai jam_mulai) s/d (tgl_selesai jam_selesai), sama dengan database
     const kini = new Date();
     const mulai = new Date(`${tglMulai(j)}T${String(j.jam_mulai).slice(0, 5)}:00`);
     const selesai = new Date(`${tglSelesai(j)}T${String(j.jam_selesai).slice(0, 5)}:00`);
     return kini < mulai ? 'Akan Datang' : kini <= selesai ? 'Sedang Berlangsung' : 'Selesai';
   };
-  // Tanggal yang sedang ditampilkan di tabel: null = hari ini (ikut berganti saat lewat tengah malam), selain itu hasil klik di kalender
   const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const tglAktif = () => jd.tgl || hariIni();
   const namaHari = (tgl) => HARI[new Date(`${tgl}T00:00:00`).getDay()];
@@ -949,8 +839,8 @@
       $('cal').innerHTML = '';
       return;
     }
-    jd.data = kelompokJadwal(res.data || []);                    // satu entri per acara + gedung (ruangan digabung)
-    if (!jd.dd) {                                               // dropdown gedung dibuat sekali
+    jd.data = kelompokJadwal(res.data || []);
+    if (!jd.dd) {
       jd.dd = true;
       $('filter-gedung').appendChild(UI.dropdown({ label: SEMUA, value: SEMUA, items: [SEMUA, ...(ged.data || []).map((g) => g.nama_gedung)],
         onSelect: (v) => { jd.gedung = v; renderJadwal(); } }));
@@ -972,12 +862,11 @@
     renderKalender(today);
   }
 
-  /* Kalender bulanan: chip acara = sudah dipinjam, chip "Kosong" = belum ada yang meminjam (hari ini dan seterusnya) */
   function renderKalender(today) {
     $('cal-title').textContent = `${BULAN[jd.m]} ${jd.y}`;
     const el = $('cal'), list = jadwalDipilih();
     el.innerHTML = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'].map((d) => `<div class="dow">${d}</div>`).join('');
-    const offset = new Date(jd.y, jd.m, 1).getDay();            // 0 = Minggu
+    const offset = new Date(jd.y, jd.m, 1).getDay();
     const hari = new Date(jd.y, jd.m + 1, 0).getDate();
     const prefix = `${jd.y}-${String(jd.m + 1).padStart(2, '0')}-`;
     for (let i = 0; i < offset; i++) el.insertAdjacentHTML('beforeend', '<div class="cell blank"></div>');
@@ -991,8 +880,7 @@
       el.insertAdjacentHTML('beforeend', `<div class="cell pilih-tgl ${kelas}" data-tgl="${tgl}" role="button" tabindex="0" aria-label="Lihat jadwal ${d} ${BULAN[jd.m]} ${jd.y}"><small>${d}</small>${chips}</div>`);
     }
   }
-  /* ---- Modal detail jadwal: dibuka saat badge acara (bukan "Kosong") di kalender diklik ----
-     Memakai delegasi klik pada #cal, jadi tetap jalan setelah kalender dirender ulang (auto-refresh 30 detik). */
+
   function detailJadwal(j) {
     if (!j) return null;
     const lokasi = (j.lokasi || []).flatMap((l) => [
@@ -1016,7 +904,6 @@
   }
   UI.pasangKlikJadwal($('cal'), (i) => detailJadwal(jd.data[i]));
 
-  /* Klik tanggal (bukan badge acara, yang membuka detail) -> tabel di atas menampilkan jadwal tanggal itu, di bulan mana pun */
   function pilihTanggal(tgl) { jd.tgl = tgl === hariIni() ? null : tgl; renderJadwal(); }
   $('cal').addEventListener('click', (e) => {
     if (e.target.closest('.klik')) return;
@@ -1036,7 +923,7 @@
   document.addEventListener('arena:view', (e) => {
     if (e.detail === 'riwayat') renderRiwayat();
     jd.aktif = e.detail === 'jadwal';
-    if (jd.aktif) { jd.tgl = null; jd.y = new Date().getFullYear(); jd.m = new Date().getMonth(); loadJadwal(); }   // buka menu = kembali ke hari ini
+    if (jd.aktif) { jd.tgl = null; jd.y = new Date().getFullYear(); jd.m = new Date().getMonth(); loadJadwal(); }
   });
   setInterval(() => { if (jd.aktif) loadJadwal(); }, 30000);
 
