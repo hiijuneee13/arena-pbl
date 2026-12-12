@@ -20,7 +20,7 @@ try {
                 JOIN reservasi res ON res.id = ri.reservasi_id
                 WHERE ri.gedung_id = v.gedung_id
                   AND ri.ruangan_id IS NULL
-                  AND res.status IN ('diajukan', 'disetujui')
+                  AND res.status IN ('diproses', 'revisi', 'disetujui')
                   AND res.waktu_mulai < :selesai
                   AND res.waktu_selesai > :mulai
             ) AS seluruh_gedung_terpakai,
@@ -30,7 +30,7 @@ try {
                 JOIN reservasi res ON res.id = ri.reservasi_id
                 WHERE ri.gedung_id = v.gedung_id
                   AND ri.ruangan_id IS NOT NULL
-                  AND res.status IN ('diajukan', 'disetujui')
+                  AND res.status IN ('diproses', 'revisi', 'disetujui')
                   AND res.waktu_mulai < :selesai
                   AND res.waktu_selesai > :mulai
             ) AS ruangan_terpakai
@@ -47,8 +47,13 @@ try {
     $features = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $total    = (int) $row['total_ruangan'];
-        $terpakai = $row['seluruh_gedung_terpakai'] ? $total : (int) $row['ruangan_terpakai'];
+        $penuhAll = filter_var($row['seluruh_gedung_terpakai'], FILTER_VALIDATE_BOOLEAN);
+        $terpakai = $penuhAll ? $total : (int) $row['ruangan_terpakai'];
         $tersedia = max(0, $total - $terpakai);
+
+        $status = ($total === 0)
+            ? ($penuhAll ? 'penuh' : 'tersedia')
+            : ($tersedia > 0 ? 'tersedia' : 'penuh');
 
         $features[] = [
             'type'       => 'Feature',
@@ -60,7 +65,7 @@ try {
                 'lng'              => (float) $row['lng'],
                 'total_ruangan'    => $total,
                 'ruangan_tersedia' => $tersedia,
-                'status'           => $tersedia > 0 ? 'tersedia' : 'penuh',
+                'status'           => $status,
             ],
         ];
     }
