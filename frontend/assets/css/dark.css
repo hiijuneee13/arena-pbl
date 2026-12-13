@@ -389,3 +389,12 @@ html[data-theme="dark"] [style*="background:#FFFBEB" i] { background: var(--ambe
 html[data-theme="dark"] [style*="border:1px solid #e2e8f0" i], html[data-theme="dark"] [style*="border: 1px solid #e2e8f0" i],
 html[data-theme="dark"] [style*="border-bottom: 1px solid #e2e8f0" i], html[data-theme="dark"] [style*="border-bottom:1px solid #e2e8f0" i],
 html[data-theme="dark"] [style*="border:1px solid #CBD5E1" i] { border-color: #334155 !important; }
+
+/* Filter status gedung & status alur */
+html[data-theme="dark"] .seg { background: #0F172A; border-color: #334155; }
+html[data-theme="dark"] .seg button { color: #94A3B8; }
+html[data-theme="dark"] .seg button:hover { color: #F8FAFC; }
+html[data-theme="dark"] .seg button.on { background: #1E293B; color: #93C5FD; box-shadow: none; }
+html[data-theme="dark"] .seg button.on .seg-n { background: rgba(59, 130, 246, .25); color: #BFDBFE; }
+html[data-theme="dark"] .alur-shortcut { color: #FCD34D; border-color: rgba(245, 158, 11, .4); }
+html[data-theme="dark"] .alur-shortcut:hover { background: rgba(245, 158, 11, .12); }

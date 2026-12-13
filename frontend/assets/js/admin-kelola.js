@@ -201,12 +201,63 @@
     return [{ value: '', label: 'Umum (tanpa jurusan)' }].concat((master.jurusan || []).map((j) => ({ value: j.id, label: j.nama })));
   }
 
+  /* ---------- Filter status gedung (Semua / Aktif / Nonaktif) + pencarian nama ---------- */
+  const filterKelola = { status: '', q: '' };       // halaman Fasilitas & Ruangan
+  const filterDash = { status: 'aktif', q: '' };    // ringkasan di Dashboard (bawaan: hanya gedung aktif)
+
+  const cocokGedung = (g, st) => {
+    if (st.status && (st.status === 'aktif') !== !!g.is_active) { return false; }
+    const q = (st.q || '').trim().toLowerCase();
+    return !q || [g.nama_gedung, g.nama_jurusan || 'Umum'].join(' ').toLowerCase().indexOf(q) !== -1;
+  };
+
+  // Memasang pill "Semua Gedung | Aktif | Nonaktif" (dan kolom cari bila cari = true) ke host. onChange dipanggil tiap berubah.
+  function pasangFilterGedung(host, st, { cari, onChange }) {
+    const hitung = (f) => store.kelola.filter((g) => f === '' || (f === 'aktif') === !!g.is_active).length;
+    const PILL = [['', 'Semua Gedung'], ['aktif', 'Aktif'], ['nonaktif', 'Nonaktif']];
+    host.innerHTML = `
+      <div class="gf-bar">
+        <div class="seg" role="tablist" aria-label="Filter status gedung">
+          ${PILL.map(([v, l]) => `<button type="button" role="tab" data-st="${v}" class="${st.status === v ? 'on' : ''}" aria-selected="${st.status === v}">${l} <span class="seg-n">${hitung(v)}</span></button>`).join('')}
+        </div>
+        ${cari ? `<input type="search" class="input gf-search" placeholder="Cari nama gedung atau jurusan..." maxlength="100" autocomplete="off" value="${E(st.q)}">` : ''}
+      </div>`;
+    host.querySelectorAll('.seg button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        st.status = btn.dataset.st;
+        host.querySelectorAll('.seg button').forEach((b) => { const on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+        onChange();
+      });
+    });
+    const inp = host.querySelector('.gf-search');
+    if (inp) { inp.addEventListener('input', () => { st.q = inp.value; onChange(); }); }
+  }
+
+  const pesanKosongGedung = (st) => (st.q ? 'Tidak ada gedung yang cocok dengan pencarian.'
+    : st.status === 'nonaktif' ? 'Tidak ada gedung yang Nonaktif.'
+    : st.status === 'aktif' ? 'Belum ada gedung yang Aktif.' : 'Belum ada gedung.');
+
+  // Status alur persetujuan: "N Tahap" bila sudah diatur; "Alur Belum Diatur" + shortcut bila belum.
+  function badgeAlur(g) {
+    if (g.jumlah_tahap_alur > 0) {
+      return `<span class="badge ok" title="Alur Terkonfigurasi">${g.jumlah_tahap_alur} Tahap</span>`;
+    }
+    if (!g.is_active) { return '<span class="badge" style="background:#F1F5F9;color:#64748B;">Belum diatur</span>'; }
+    return `<span class="alur-warn"><span class="badge warn">Alur Belum Diatur</span><button type="button" class="btn btn-sm btn-ghost alur-shortcut" data-aksi="atur-alur" data-id="${g.id_gedung}">Atur Alur &rarr;</button></span>`;
+  }
+
   async function renderKelolaGedung() {
     const box = $('#tbl-kelola-gedung');
     box.innerHTML = '<div class="empty-note">Memuat data gedung...</div>';
     const ok = await muatKelolaGedung();
     if (!ok) { box.innerHTML = '<div class="empty-note">Data gedung tidak dapat dimuat.</div>'; return; }
-    const daftar = store.kelola;
+    pasangFilterGedung($('#filter-kelola-gedung'), filterKelola, { cari: true, onChange: gambarTabelKelola });
+    gambarTabelKelola();
+  }
+
+  function gambarTabelKelola() {
+    const box = $('#tbl-kelola-gedung');
+    const daftar = store.kelola.filter((g) => cocokGedung(g, filterKelola));
     box.innerHTML = `
       <table class="table">
         <thead>
@@ -229,7 +280,7 @@
               <td>${E(g.jam_buka)} - ${E(g.jam_tutup)} WIB</td>
               <td>${g.wajib_proposal ? '<span style="color:#1D4ED8;font-weight:700">Wajib</span>' : '<span class="muted">Opsional</span>'}</td>
               <td>${aktifR} aktif / ${g.ruangan.length} total</td>
-              <td>${g.jumlah_tahap_alur > 0 ? g.jumlah_tahap_alur + ' tahap' : '<span class="badge bad">Belum diatur</span>'}</td>
+              <td>${badgeAlur(g)}</td>
               <td><span class="badge ${g.is_active ? 'ok' : 'bad'}">${g.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
               <td style="white-space:nowrap">
                 <button type="button" class="btn btn-sm btn-ghost" data-aksi="edit-gedung" data-id="${g.id_gedung}">Edit</button>
@@ -237,9 +288,44 @@
                 <button type="button" class="btn btn-sm ${g.is_active ? 'btn-outline-danger' : 'btn-outline-ok'}" data-aksi="toggle-gedung" data-id="${g.id_gedung}">${g.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
               </td>
             </tr>`;
-          }).join('') || '<tr><td colspan="7" style="text-align:center;color:#94A3B8">Belum ada gedung.</td></tr>'}
+          }).join('') || `<tr><td colspan="7" style="text-align:center;color:#94A3B8">${pesanKosongGedung(filterKelola)}</td></tr>`}
         </tbody>
       </table>`;
+  }
+
+  /* ---------- Ringkasan Fasilitas Kampus & Status Operasional (Dashboard) ---------- */
+  async function renderDashGedung() {
+    const box = $('#tbl-dash-gedung');
+    const ok = await muatKelolaGedung();
+    if (!ok) { box.innerHTML = '<div class="empty-note">Data gedung tidak dapat dimuat.</div>'; return; }
+    pasangFilterGedung($('#filter-dash-gedung'), filterDash, { cari: false, onChange: gambarTabelDash });
+    gambarTabelDash();
+  }
+
+  function gambarTabelDash() {
+    const daftar = store.kelola.filter((g) => cocokGedung(g, filterDash));
+    $('#tbl-dash-gedung').innerHTML = `
+      <table class="table">
+        <thead>
+          <tr><th>Gedung</th><th>Jam Operasional</th><th>Proposal</th><th>Alur</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          ${daftar.map((g) => `
+            <tr>
+              <td style="font-weight:600">${E(g.nama_gedung)}<br><small class="muted">${E(g.nama_jurusan || 'Umum')}</small></td>
+              <td>${E(g.jam_buka)} - ${E(g.jam_tutup)}</td>
+              <td>${g.wajib_proposal ? '<span style="color:#1D4ED8;font-weight:600">Wajib</span>' : '<span class="muted">Opsional</span>'}</td>
+              <td>${badgeAlur(g)}</td>
+              <td><span class="badge ${g.is_active ? 'ok' : 'bad'}">${g.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+            </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:#94A3B8">${pesanKosongGedung(filterDash)}</td></tr>`}
+        </tbody>
+      </table>`;
+  }
+
+  // Shortcut "Atur Alur": pindah ke menu Alur Persetujuan, sorot kartu gedung, lalu buka form alurnya.
+  function aturAlurDariDaftar(idGedung) {
+    store.alurTujuan = Number(idGedung);
+    if (typeof global.show === 'function') { global.show('alur'); }
   }
 
   async function formGedung(idGedung) {
@@ -673,7 +759,7 @@
     box.innerHTML = store.kelola.filter((g) => g.is_active).map((g) => {
       const flows = store.alur[String(g.id_gedung)] || [];
       return `
-        <div class="card">
+        <div class="card" id="alur-gedung-${g.id_gedung}">
           <div class="card-head line">
             <div>
               <h3>${E(g.nama_gedung)}</h3>
@@ -693,6 +779,19 @@
           </div>
         </div>`;
     }).join('') || '<div class="empty-note">Belum ada gedung aktif.</div>';
+
+    // Datang dari shortcut "Atur Alur": gulir ke kartu gedung, sorot, lalu buka form pengaturannya
+    if (store.alurTujuan) {
+      const id = store.alurTujuan;
+      store.alurTujuan = null;
+      const kartu = document.getElementById('alur-gedung-' + id);
+      if (kartu) {
+        kartu.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        kartu.classList.add('flash-hl');
+        setTimeout(() => kartu.classList.remove('flash-hl'), 2600);
+        formAlur(id);
+      }
+    }
   }
 
   function formAlur(idGedung) {
@@ -818,11 +917,13 @@
       case 'toggle-user': konfirmasiToggleUser(id, el.dataset.aktif === 'true'); break;
       case 'edit-alur': formAlur(id); break;
       case 'edit-satpam': formSatpam(id); break;
+      case 'atur-alur': aturAlurDariDaftar(id); break;
       default: break;
     }
   });
 
   global.renderKelolaGedung = renderKelolaGedung;
+  global.renderDashGedung = renderDashGedung;
   global.renderMaster = renderMaster;
   global.renderUsers = renderUsers;
   global.renderAlurGedung = renderAlurGedung;

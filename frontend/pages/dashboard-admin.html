@@ -105,6 +105,7 @@
             <h2>Fasilitas Kampus &amp; Status Operasional</h2>
             <button data-goto="gedung" class="btn btn-ghost btn-sm">Kelola Fasilitas &rarr;</button>
           </div>
+          <div id="filter-dash-gedung"></div>
           <div class="table-wrap"><div id="tbl-dash-gedung"></div></div>
         </div>
 
@@ -144,6 +145,7 @@
           </div>
           <button type="button" class="btn" data-aksi="tambah-gedung">+ Tambah Gedung</button>
         </div>
+        <div id="filter-kelola-gedung"></div>
         <div class="table-wrap"><div id="tbl-kelola-gedung"></div></div>
       </div>
     </section>
@@ -273,30 +275,8 @@ async function renderDashboard() {
     </div>
   `).join('');
 
-  // Gedung Ringkas
-  const gedungList = store.gedung;
-  $('#tbl-dash-gedung').innerHTML = `
-    <table class="table">
-      <thead>
-        <tr>
-          <th class="${TH}">Gedung</th>
-          <th class="${TH}">Jam Operasional</th>
-          <th class="${TH}">Proposal</th>
-          <th class="${TH}">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${gedungList.map((g) => `
-          <tr>
-            <td class="${TD}" style="font-weight:600">${esc(g.nama_gedung)}<br><small class="muted">${esc(g.lokasi)}</small></td>
-            <td class="${TD}">${esc(g.jam_operasional_buka.slice(0,5))} - ${esc(g.jam_operasional_tutup.slice(0,5))}</td>
-            <td class="${TD}">${g.wajib_proposal ? '<span style="color:#1D4ED8;font-weight:600">Wajib</span>' : '<span class="muted">Opsional</span>'}</td>
-            <td class="${TD}"><span class="badge ${g.status_operasional === 'Aktif' ? 'ok' : 'bad'}">${esc(g.status_operasional)}</span></td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+  // Fasilitas Kampus & Status Operasional (filter status + status alur: admin-kelola.js)
+  await renderDashGedung();
 
   // Log Aktivitas Ringkas
   const logs = store.logs;
