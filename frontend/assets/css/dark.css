@@ -398,3 +398,18 @@ html[data-theme="dark"] .seg button.on { background: #1E293B; color: #93C5FD; bo
 html[data-theme="dark"] .seg button.on .seg-n { background: rgba(59, 130, 246, .25); color: #BFDBFE; }
 html[data-theme="dark"] .alur-shortcut { color: #FCD34D; border-color: rgba(245, 158, 11, .4); }
 html[data-theme="dark"] .alur-shortcut:hover { background: rgba(245, 158, 11, .12); }
+
+/* ---------- 18) Kolom cari seragam Admin (admin-search.js) ---------- */
+html[data-theme="dark"] .as-input { background: #0F172A; border-color: #475569; color: #F8FAFC; }
+html[data-theme="dark"] .as-input::placeholder { color: #64748B; }
+html[data-theme="dark"] .as-input:focus { border-color: #3B82F6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .28); }
+html[data-theme="dark"] .as-ico { color: #94A3B8; }
+html[data-theme="dark"] .as-field:focus-within .as-ico { color: #60A5FA; }
+html[data-theme="dark"] .as-clear { background: #334155; color: #CBD5E1; }
+html[data-theme="dark"] .as-clear:hover { background: #475569; color: #F8FAFC; }
+html[data-theme="dark"] .as-meta { color: #94A3B8; }
+html[data-theme="dark"] .as-empty { color: #94A3B8; }
+html[data-theme="dark"] .as-empty b { color: #CBD5E1; }
+html[data-theme="dark"] .as-empty-btn { border-color: #475569; color: #93C5FD; }
+html[data-theme="dark"] .as-empty-btn:hover { background: rgba(59, 130, 246, .18); }
+html[data-theme="dark"] .as-hit { color: #93C5FD; }

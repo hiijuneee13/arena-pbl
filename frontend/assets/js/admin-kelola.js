@@ -6,6 +6,7 @@
      3. Kelola Akun          -> buat/ubah akun, reset password  (users, approver, satpam, organisasi)
      4. Alur Persetujuan     -> atur tahap approver per gedung  (alur_persetujuan)
      5. Penugasan Satpam     -> atur gedung tugas satpam        (satpam_gedung)
+   Setiap menu memakai kolom cari seragam AdminSearch (assets/js/admin-search.js), disaring di sisi klien secara real-time.
    Dimuat oleh pages/dashboard-admin.html SEBELUM skrip inline halaman. Fungsi di sini memakai
    $, esc, store, loadStore, renderDashboard yang didefinisikan skrip inline (dipanggil saat runtime).
    Semua data berasal dari endpoint backend/api/admin/* lewat window.API.
@@ -205,14 +206,16 @@
   const filterKelola = { status: '', q: '' };       // halaman Fasilitas & Ruangan
   const filterDash = { status: 'aktif', q: '' };    // ringkasan di Dashboard (bawaan: hanya gedung aktif)
 
-  const cocokGedung = (g, st) => {
-    if (st.status && (st.status === 'aktif') !== !!g.is_active) { return false; }
-    const q = (st.q || '').trim().toLowerCase();
-    return !q || [g.nama_gedung, g.nama_jurusan || 'Umum'].join(' ').toLowerCase().indexOf(q) !== -1;
-  };
+  const kodeGedung = (g) => String(g.kode_gedung || g.nama_gedung || '').replace(/^Gedung\s+/i, '').trim();
+  const AS = () => global.AdminSearch;
 
-  // Memasang pill "Semua Gedung | Aktif | Nonaktif" (dan kolom cari bila cari = true) ke host. onChange dipanggil tiap berubah.
-  function pasangFilterGedung(host, st, { cari, onChange }) {
+  const cocokStatus = (g, st) => !st.status || (st.status === 'aktif') === !!g.is_active;
+  // nama gedung, kode (mis. AB / AC), jurusan, dan nama ruangan di dalamnya
+  const cocokGedung = (g, st) => cocokStatus(g, st) && AS().match(
+    [g.nama_gedung, kodeGedung(g), g.nama_jurusan || 'Umum'].concat((g.ruangan || []).map((r) => r.nama)), st.q);
+
+  // Memasang pill "Semua Gedung | Aktif | Nonaktif" + kolom cari seragam ke host. onChange dipanggil tiap berubah.
+  function pasangFilterGedung(host, st, { placeholder, onChange }) {
     const hitung = (f) => store.kelola.filter((g) => f === '' || (f === 'aktif') === !!g.is_active).length;
     const PILL = [['', 'Semua Gedung'], ['aktif', 'Aktif'], ['nonaktif', 'Nonaktif']];
     host.innerHTML = `
@@ -220,7 +223,6 @@
         <div class="seg" role="tablist" aria-label="Filter status gedung">
           ${PILL.map(([v, l]) => `<button type="button" role="tab" data-st="${v}" class="${st.status === v ? 'on' : ''}" aria-selected="${st.status === v}">${l} <span class="seg-n">${hitung(v)}</span></button>`).join('')}
         </div>
-        ${cari ? `<input type="search" class="input gf-search" placeholder="Cari nama gedung atau jurusan..." maxlength="100" autocomplete="off" value="${E(st.q)}">` : ''}
       </div>`;
     host.querySelectorAll('.seg button').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -229,12 +231,13 @@
         onChange();
       });
     });
-    const inp = host.querySelector('.gf-search');
-    if (inp) { inp.addEventListener('input', () => { st.q = inp.value; onChange(); }); }
+    st.field = AS().field({ placeholder, value: st.q, onChange: (q) => { st.q = q; onChange(); } });
+    host.querySelector('.gf-bar').appendChild(st.field.el);
   }
 
-  const pesanKosongGedung = (st) => (st.q ? 'Tidak ada gedung yang cocok dengan pencarian.'
-    : st.status === 'nonaktif' ? 'Tidak ada gedung yang Nonaktif.'
+  const catatanStatus = (st) => (st.status ? `Filter status \"${st.status === 'aktif' ? 'Aktif' : 'Nonaktif'}\" sedang dipakai; pilih \"Semua Gedung\" untuk mencari di seluruh gedung.` : '');
+
+  const pesanKosongGedung = (st) => (st.status === 'nonaktif' ? 'Tidak ada gedung yang Nonaktif.'
     : st.status === 'aktif' ? 'Belum ada gedung yang Aktif.' : 'Belum ada gedung.');
 
   // Status alur persetujuan: "N Tahap" bila sudah diatur; "Alur Belum Diatur" + shortcut bila belum.
@@ -251,13 +254,14 @@
     box.innerHTML = '<div class="empty-note">Memuat data gedung...</div>';
     const ok = await muatKelolaGedung();
     if (!ok) { box.innerHTML = '<div class="empty-note">Data gedung tidak dapat dimuat.</div>'; return; }
-    pasangFilterGedung($('#filter-kelola-gedung'), filterKelola, { cari: true, onChange: gambarTabelKelola });
+    pasangFilterGedung($('#filter-kelola-gedung'), filterKelola, { placeholder: 'Cari nama/kode gedung, jurusan, atau nama ruangan...', onChange: gambarTabelKelola });
     gambarTabelKelola();
   }
 
   function gambarTabelKelola() {
     const box = $('#tbl-kelola-gedung');
     const daftar = store.kelola.filter((g) => cocokGedung(g, filterKelola));
+    if (filterKelola.field) { filterKelola.field.setCount(daftar.length, store.kelola.filter((g) => cocokStatus(g, filterKelola)).length); }
     box.innerHTML = `
       <table class="table">
         <thead>
@@ -274,9 +278,13 @@
         <tbody>
           ${daftar.map((g) => {
             const aktifR = g.ruangan.filter((r) => r.is_active).length;
+            // ruangan yang cocok dengan kata kunci ditampilkan sebagai petunjuk di bawah nama gedung
+            const hit = filterKelola.q ? g.ruangan.filter((r) => AS().match([r.nama], filterKelola.q)) : [];
+            const petunjuk = hit.length
+              ? `<small class="as-hit">Ruangan cocok: ${hit.slice(0, 3).map((r) => E(r.nama)).join(', ')}${hit.length > 3 ? ` +${hit.length - 3} lainnya` : ''}</small>` : '';
             return `
             <tr>
-              <td><b>${E(g.nama_gedung)}</b><br><small class="muted">${E(g.nama_jurusan || 'Umum')} &bull; ${g.lantai.length} lantai</small></td>
+              <td><b>${E(g.nama_gedung)}</b><br><small class="muted">${E(g.nama_jurusan || 'Umum')} &bull; ${g.lantai.length} lantai</small>${petunjuk}</td>
               <td>${E(g.jam_buka)} - ${E(g.jam_tutup)} WIB</td>
               <td>${g.wajib_proposal ? '<span style="color:#1D4ED8;font-weight:700">Wajib</span>' : '<span class="muted">Opsional</span>'}</td>
               <td>${aktifR} aktif / ${g.ruangan.length} total</td>
@@ -288,7 +296,7 @@
                 <button type="button" class="btn btn-sm ${g.is_active ? 'btn-outline-danger' : 'btn-outline-ok'}" data-aksi="toggle-gedung" data-id="${g.id_gedung}">${g.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
               </td>
             </tr>`;
-          }).join('') || `<tr><td colspan="7" style="text-align:center;color:#94A3B8">${pesanKosongGedung(filterKelola)}</td></tr>`}
+          }).join('') || AS().emptyRow(7, filterKelola.field, pesanKosongGedung(filterKelola), catatanStatus(filterKelola))}
         </tbody>
       </table>`;
   }
@@ -298,12 +306,13 @@
     const box = $('#tbl-dash-gedung');
     const ok = await muatKelolaGedung();
     if (!ok) { box.innerHTML = '<div class="empty-note">Data gedung tidak dapat dimuat.</div>'; return; }
-    pasangFilterGedung($('#filter-dash-gedung'), filterDash, { cari: false, onChange: gambarTabelDash });
+    pasangFilterGedung($('#filter-dash-gedung'), filterDash, { placeholder: 'Cari nama gedung, kode (mis. AB), atau jurusan...', onChange: gambarTabelDash });
     gambarTabelDash();
   }
 
   function gambarTabelDash() {
     const daftar = store.kelola.filter((g) => cocokGedung(g, filterDash));
+    if (filterDash.field) { filterDash.field.setCount(daftar.length, store.kelola.filter((g) => cocokStatus(g, filterDash)).length); }
     $('#tbl-dash-gedung').innerHTML = `
       <table class="table">
         <thead>
@@ -317,7 +326,7 @@
               <td>${g.wajib_proposal ? '<span style="color:#1D4ED8;font-weight:600">Wajib</span>' : '<span class="muted">Opsional</span>'}</td>
               <td>${badgeAlur(g)}</td>
               <td><span class="badge ${g.is_active ? 'ok' : 'bad'}">${g.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
-            </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:#94A3B8">${pesanKosongGedung(filterDash)}</td></tr>`}
+            </tr>`).join('') || AS().emptyRow(5, filterDash.field, pesanKosongGedung(filterDash), catatanStatus(filterDash))}
         </tbody>
       </table>`;
   }
@@ -536,38 +545,60 @@
      ================================================================== */
   const NAMA_CAKUPAN = { organisasi: 'Per Organisasi (dosen pembimbing)', jurusan: 'Per Jurusan', global: 'Seluruh Kampus' };
 
+  let fJurusan = null, fJabatan = null;
+
   async function renderMaster() {
     $('#tbl-jurusan').innerHTML = '<div class="empty-note">Memuat...</div>';
     $('#tbl-jabatan').innerHTML = '<div class="empty-note">Memuat...</div>';
     const m = await pastikanMaster(true);
     if (!m) { return; }
+    fJurusan = fJurusan || AS().pastikan('#search-jurusan', { placeholder: 'Cari nama jurusan...', onChange: gambarJurusan });
+    fJabatan = fJabatan || AS().pastikan('#search-jabatan', { placeholder: 'Cari nama jabatan, label, atau cakupan...', onChange: gambarJabatan });
+    gambarJurusan();
+    gambarJabatan();
+  }
 
+  function gambarJurusan() {
+    const m = store.master;
+    if (!m) { return; }
+    const q = fJurusan ? fJurusan.value : '';
+    const semua = m.jurusan || [];
+    const daftar = semua.filter((j) => AS().match([j.nama], q));
+    if (fJurusan) { fJurusan.setCount(daftar.length, semua.length); }
     $('#tbl-jurusan').innerHTML = `
       <table class="table">
         <thead><tr><th>Nama Jurusan</th><th>Gedung</th><th>Approver</th><th>Aksi</th></tr></thead>
         <tbody>
-          ${m.jurusan.map((j) => `
+          ${daftar.map((j) => `
             <tr>
               <td><b>${E(j.nama)}</b></td>
               <td>${j.jumlah_gedung}</td>
               <td>${j.jumlah_approver}</td>
               <td><button type="button" class="btn btn-sm btn-ghost" data-aksi="edit-jurusan" data-id="${j.id}">Edit</button></td>
-            </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#94A3B8">Belum ada jurusan.</td></tr>'}
+            </tr>`).join('') || AS().emptyRow(4, fJurusan, 'Belum ada jurusan.')}
         </tbody>
       </table>`;
+  }
 
+  function gambarJabatan() {
+    const m = store.master;
+    if (!m) { return; }
+    const q = fJabatan ? fJabatan.value : '';
+    const semua = m.jabatan || [];
+    const daftar = semua.filter((b) => AS().match([b.nama, b.label, b.cakupan, NAMA_CAKUPAN[b.cakupan]], q));
+    if (fJabatan) { fJabatan.setCount(daftar.length, semua.length); }
     $('#tbl-jabatan').innerHTML = `
       <table class="table">
         <thead><tr><th>Nama Jabatan</th><th>Cakupan</th><th>Dipakai di Alur</th><th>Approver</th><th>Aksi</th></tr></thead>
         <tbody>
-          ${m.jabatan.map((b) => `
+          ${daftar.map((b) => `
             <tr>
               <td><b>${E(b.nama)}</b><br><small class="muted">Label di aplikasi: ${E(b.label)}</small></td>
               <td><span class="badge" style="background:#EFF6FF;color:#1D4ED8">${E(NAMA_CAKUPAN[b.cakupan] || b.cakupan)}</span></td>
               <td>${b.dipakai_alur} gedung</td>
               <td>${b.jumlah_approver}</td>
               <td><button type="button" class="btn btn-sm btn-ghost" data-aksi="edit-jabatan" data-id="${b.id}">Edit</button></td>
-            </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#94A3B8">Belum ada jabatan.</td></tr>'}
+            </tr>`).join('') || AS().emptyRow(5, fJabatan, 'Belum ada jabatan.')}
         </tbody>
       </table>`;
   }
@@ -606,12 +637,24 @@
   /* ==================================================================
      3. KELOLA AKUN
      ================================================================== */
+  let fUsers = null;
+
   async function renderUsers() {
     const box = $('#tbl-users');
     box.innerHTML = '<div class="empty-note">Memuat daftar akun...</div>';
     const res = await API.getUsers();
     if (res.status !== 'success') { toast(res.message, 'bad'); box.innerHTML = '<div class="empty-note">Daftar akun tidak dapat dimuat.</div>'; return; }
     store.users = res.data || [];
+    fUsers = fUsers || AS().pastikan('#search-users', { placeholder: 'Cari nama, email, username, role, jabatan, organisasi, atau jurusan...', onChange: gambarUsers });
+    gambarUsers();
+  }
+
+  function gambarUsers() {
+    const box = $('#tbl-users');
+    const q = fUsers ? fUsers.value : '';
+    const daftar = store.users.filter((u) => AS().match(
+      [u.nama_lengkap, u.email, u.username, u.role, u.role_db, u.nama_jabatan, u.nama_organisasi, u.nama_jurusan, u.nama_dosen_pembimbing], q));
+    if (fUsers) { fUsers.setCount(daftar.length, store.users.length); }
     box.innerHTML = `
       <table class="table">
         <thead>
@@ -624,7 +667,7 @@
           </tr>
         </thead>
         <tbody>
-          ${store.users.map((u) => {
+          ${daftar.map((u) => {
             const aktif = u.status_aktif !== false;
             let detail = E(u.nama_jabatan || u.nama_organisasi || '-');
             if (u.nama_jurusan) { detail += ' &middot; ' + E(u.nama_jurusan); }
@@ -641,7 +684,7 @@
                 <button type="button" class="btn btn-sm ${aktif ? 'btn-outline-danger' : 'btn-outline-ok'}" data-aksi="toggle-user" data-id="${u.id_user}" data-aktif="${aktif ? 'false' : 'true'}">${aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
               </td>
             </tr>`;
-          }).join('')}
+          }).join('') || AS().emptyRow(5, fUsers, 'Belum ada akun pengguna.')}
         </tbody>
       </table>`;
   }
@@ -749,6 +792,8 @@
   /* ==================================================================
      4. ALUR PERSETUJUAN (alur_persetujuan)
      ================================================================== */
+  let fAlur = null;
+
   async function renderAlurGedung() {
     const box = $('#list-alur-gedung');
     box.innerHTML = '<div class="empty-note">Memuat alur persetujuan...</div>';
@@ -756,7 +801,45 @@
     if (rAlur.status !== 'success') { toast(rAlur.message, 'bad'); box.innerHTML = '<div class="empty-note">Alur tidak dapat dimuat.</div>'; return; }
     if (!okGedung) { box.innerHTML = '<div class="empty-note">Data gedung tidak dapat dimuat.</div>'; return; }
     store.alur = rAlur.data || {};
-    box.innerHTML = store.kelola.filter((g) => g.is_active).map((g) => {
+    fAlur = fAlur || AS().pastikan('#search-alur', { placeholder: 'Cari nama/kode gedung atau pejabat approver (mis. DosPem, Kajur)...', onChange: gambarAlur });
+    // datang dari shortcut "Atur Alur": kosongkan pencarian agar kartu tujuan pasti terlihat
+    if (store.alurTujuan && fAlur) { fAlur.clear(true); }
+    gambarAlur();
+
+    // Datang dari shortcut "Atur Alur": gulir ke kartu gedung, sorot, lalu buka form pengaturannya
+    if (store.alurTujuan) {
+      const id = store.alurTujuan;
+      store.alurTujuan = null;
+      const kartu = document.getElementById('alur-gedung-' + id);
+      if (kartu) {
+        kartu.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        kartu.classList.add('flash-hl');
+        setTimeout(() => kartu.classList.remove('flash-hl'), 2600);
+        formAlur(id);
+      }
+    }
+  }
+
+  // Teks yang bisa dicari pada satu gedung: nama/kode/jurusan + setiap tahap (jabatan, label, cakupan, nama pejabat bila ada)
+  function teksAlur(g, flows) {
+    const jabatan = (store.master && store.master.jabatan) || [];
+    const bagian = [g.nama_gedung, kodeGedung(g), g.nama_jurusan || 'Umum'];
+    flows.forEach((f) => {
+      const b = jabatan.find((x) => String(x.id) === String(f.jabatan_id));
+      Object.keys(f).forEach((k) => { if (typeof f[k] === 'string' || typeof f[k] === 'number') { bagian.push(f[k]); } });
+      if (b) { bagian.push(b.nama, b.label); }
+      bagian.push(NAMA_CAKUPAN[f.cakupan] || f.cakupan || '');
+    });
+    return bagian;
+  }
+
+  function gambarAlur() {
+    const box = $('#list-alur-gedung');
+    const q = fAlur ? fAlur.value : '';
+    const aktif = (store.kelola || []).filter((g) => g.is_active);
+    const daftar = aktif.filter((g) => AS().match(teksAlur(g, store.alur[String(g.id_gedung)] || []), q));
+    if (fAlur) { fAlur.setCount(daftar.length, aktif.length); }
+    box.innerHTML = daftar.map((g) => {
       const flows = store.alur[String(g.id_gedung)] || [];
       return `
         <div class="card" id="alur-gedung-${g.id_gedung}">
@@ -778,20 +861,7 @@
             `).join('')}
           </div>
         </div>`;
-    }).join('') || '<div class="empty-note">Belum ada gedung aktif.</div>';
-
-    // Datang dari shortcut "Atur Alur": gulir ke kartu gedung, sorot, lalu buka form pengaturannya
-    if (store.alurTujuan) {
-      const id = store.alurTujuan;
-      store.alurTujuan = null;
-      const kartu = document.getElementById('alur-gedung-' + id);
-      if (kartu) {
-        kartu.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        kartu.classList.add('flash-hl');
-        setTimeout(() => kartu.classList.remove('flash-hl'), 2600);
-        formAlur(id);
-      }
-    }
+    }).join('') || AS().emptyBlock(fAlur, 'Belum ada gedung aktif.');
   }
 
   function formAlur(idGedung) {
@@ -846,6 +916,20 @@
     store.satpam = res.data || [];
     store.satpamList = res.satpam || [];
     if (!okGedung) { return; }
+    fSatpam = fSatpam || AS().pastikan('#search-satpam', { placeholder: 'Cari nama pos jaga/gedung, nama satpam, atau email...', onChange: gambarSatpam });
+    gambarSatpam();
+  }
+
+  let fSatpam = null;
+
+  function gambarSatpam() {
+    const box = $('#tbl-satpam-gedung');
+    const q = fSatpam ? fSatpam.value : '';
+    const semua = store.satpamList || [];
+    const daftar = semua.filter((s) => AS().match(
+      [s.nama_lengkap, s.email, s.username, s.status_aktif ? 'aktif bertugas' : 'akun nonaktif', s.gedung.length ? '' : 'belum bertugas']
+        .concat(s.gedung.map((g) => g.nama_gedung + ' ' + kodeGedung(g))), q));
+    if (fSatpam) { fSatpam.setCount(daftar.length, semua.length); }
     box.innerHTML = `
       <table class="table">
         <thead>
@@ -857,7 +941,7 @@
           </tr>
         </thead>
         <tbody>
-          ${store.satpamList.map((s) => `
+          ${daftar.map((s) => `
             <tr>
               <td><b>${E(s.nama_lengkap)}</b><br><small class="muted">${E(s.email)}</small></td>
               <td>${s.gedung.length
@@ -865,7 +949,7 @@
                 : '<span class="badge warn">Belum bertugas di gedung mana pun</span>'}</td>
               <td><span class="badge ${s.status_aktif ? 'ok' : 'bad'}">${s.status_aktif ? 'Aktif Bertugas' : 'Akun Nonaktif'}</span></td>
               <td><button type="button" class="btn btn-sm" data-aksi="edit-satpam" data-id="${s.id_user}">Atur Gedung Tugas</button></td>
-            </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#94A3B8">Belum ada akun satpam. Buat lewat menu Kelola Akun.</td></tr>'}
+            </tr>`).join('') || AS().emptyRow(4, fSatpam, 'Belum ada akun satpam. Buat lewat menu Kelola Akun.')}
         </tbody>
       </table>`;
   }

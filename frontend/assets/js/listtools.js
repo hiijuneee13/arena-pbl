@@ -11,6 +11,8 @@
      gedung,                  // [{ value, label }]  (opsional) -> dropdown gedung
      dates,                   // true -> rentang tanggal Dari / Sampai
      perPage,                 // baris per halaman (default 10)
+     uniformSearch,           // true -> pakai kolom cari seragam AdminSearch (ikon kaca pembesar + tombol x), halaman admin
+     searchDebounce,          // jeda ketik kolom cari seragam (ms, default 150)
      onChange(state)          // dipanggil setiap filter/halaman berubah. state = { q, status, gedung, dari, sampai, page, perPage }
    });
    bar.setTotal(total, totalHalaman?, halaman?)   // menggambar navigasi halaman
@@ -52,9 +54,10 @@
     const state = { q: '', status: '', gedung: '', dari: '', sampai: '', page: 1, perPage: cfg.perPage || 10 };
     const wadah = document.createElement('div');
     wadah.className = 'lt-bar';
+    const seragam = !!(cfg.uniformSearch && global.AdminSearch);
     const opsi = (daftar, semua) => `<option value="">${E(semua)}</option>` + daftar.map((o) => `<option value="${E(o.value)}">${E(o.label)}</option>`).join('');
     wadah.innerHTML = `
-      <div class="lt-field lt-grow"><label>Cari</label><input type="search" class="input" data-f="q" placeholder="${E(cfg.placeholder || 'Cari...')}" maxlength="100" autocomplete="off"></div>
+      <div class="lt-field lt-grow"${seragam ? ' data-as-slot' : ''}><label>Cari</label>${seragam ? '' : `<input type="search" class="input" data-f="q" placeholder="${E(cfg.placeholder || 'Cari...')}" maxlength="100" autocomplete="off">`}</div>
       ${cfg.statuses ? `<div class="lt-field"><label>Status</label><select class="select" data-f="status">${opsi(cfg.statuses, cfg.statusLabel || 'Semua Status')}</select></div>` : ''}
       ${cfg.gedung ? `<div class="lt-field"><label>Gedung</label><select class="select" data-f="gedung">${opsi(cfg.gedung, 'Semua Gedung')}</select></div>` : ''}
       ${cfg.dates ? `<div class="lt-field"><label>Dari Tanggal</label><input type="date" class="input" data-f="dari"></div>
@@ -63,14 +66,24 @@
     cfg.host.innerHTML = '';
     cfg.host.appendChild(wadah);
 
-    const pager = document.createElement('div');
-    if (cfg.pagerHost) { cfg.pagerHost.innerHTML = ''; cfg.pagerHost.appendChild(pager); }
-
     let timer = null;
     const ubah = (resetHalaman) => {
       if (resetHalaman) { state.page = 1; }
       if (cfg.onChange) { cfg.onChange(state); }
     };
+
+    let cari = null;     // kolom cari seragam (hanya bila cfg.uniformSearch)
+    if (seragam) {
+      cari = global.AdminSearch.field({
+        placeholder: cfg.placeholder, debounce: cfg.searchDebounce == null ? 150 : cfg.searchDebounce,
+        onChange: (q) => { state.q = q; ubah(true); }
+      });
+      cari.el.style.maxWidth = 'none';
+      wadah.querySelector('[data-as-slot]').appendChild(cari.el);
+    }
+
+    const pager = document.createElement('div');
+    if (cfg.pagerHost) { cfg.pagerHost.innerHTML = ''; cfg.pagerHost.appendChild(pager); }
 
     wadah.addEventListener('input', (e) => {
       const f = e.target.dataset.f;
@@ -94,6 +107,7 @@
       if (e.target.dataset.f !== 'reset') { return; }
       state.q = state.status = state.gedung = state.dari = state.sampai = '';
       wadah.querySelectorAll('input, select').forEach((el) => { el.value = ''; });
+      if (cari) { cari.clear(true); }
       ubah(true);
     });
 
@@ -125,7 +139,7 @@
         </div>`;
     }
 
-    return { state, el: wadah, setTotal, refresh: () => ubah(false) };
+    return { state, el: wadah, setTotal, search: cari, refresh: () => ubah(false) };
   }
 
   // Mode klien: saring daftar lalu potong per halaman.

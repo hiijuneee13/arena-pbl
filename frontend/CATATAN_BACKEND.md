@@ -79,3 +79,12 @@ Kode: `assets/js/timeline.js`, `assets/js/listtools.js`, plus `admin-kelola.js` 
 - `buat_reservasi.php`: tanggal mulai/selesai di masa lalu ditolak; setiap tempat dicek bentrok lebih dulu dan pesan error menyebut ruangan + acara
   yang bentrok (trigger `item_validasi` tetap menjadi pengaman terakhir).
 - Flatpickr 4.6.13 dimuat dari cdnjs di `dashboard-mahasiswa.html`; bila CDN gagal, input kembali ke `type="date"` dengan `min` hari ini.
+
+## Pencarian seragam di halaman admin
+
+Kode: `assets/js/admin-search.js` (komponen), dipakai oleh `listtools.js` (opsi `uniformSearch`), `admin-kelola.js`, dan skrip inline `pages/dashboard-admin.html`.
+
+- Satu komponen untuk semua menu: ikon kaca pembesar, tombol `×` (atau tombol Esc) untuk menghapus, jumlah hasil ("N dari M data cocok"), dan pesan kosong seragam "Data tidak ditemukan untuk kata kunci tersebut".
+- Case-insensitive, tidak peka aksen; beberapa kata = semua kata harus ada; kata pendek (<= 2 huruf, mis. `AB`) dicocokkan di awal kata. Singkatan `DosPem`, `Kajur`, `Wadir`, dll. ada di `AdminSearch.ALIAS`.
+- Monitoring Reservasi dan Log Aktivitas: filter status/gedung/jenis/tanggal tetap dikirim ke server, seluruh halaman hasilnya dimuat sekali (maks. 2000 baris), lalu kata kunci disaring di klien tanpa panggilan ke server. Bila data server lebih banyak dari yang termuat, muncul catatan di bawah tabel.
+- Tidak ada perubahan endpoint backend.

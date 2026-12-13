@@ -115,6 +115,7 @@
             <h2>Aktivitas Terkini</h2>
             <button data-goto="logs" class="text-link">Semua Log &rarr;</button>
           </div>
+          <div id="search-log-summary"></div>
           <div id="log-summary" class="log-list"></div>
         </div>
       </div>
@@ -126,7 +127,7 @@
         <div class="card-head">
           <div>
             <h2>Monitoring Seluruh Reservasi</h2>
-            <p class="card-sub">Cari berdasarkan nomor, kegiatan, organisasi, atau penanggung jawab; saring menurut status, gedung, dan tanggal.</p>
+            <p class="card-sub">Cari berdasarkan nomor, kegiatan, organisasi/OKI, penanggung jawab, gedung, atau tanggal; bisa dikombinasikan dengan filter status, gedung, dan rentang tanggal.</p>
           </div>
         </div>
         <div id="filter-monitoring"></div>
@@ -155,6 +156,7 @@
       <div class="card">
         <h2 class="card-title">Pengaturan Alur Persetujuan Gedung</h2>
         <p class="card-sub">Konfigurasi urutan persetujuan pejabat approver untuk tiap gedung tanpa mengubah kode sumber.</p>
+        <div id="search-alur"></div>
         <div id="list-alur-gedung" class="stack"></div>
       </div>
     </section>
@@ -168,6 +170,7 @@
             <p class="card-sub">Atur personel satpam yang berwenang memantau &amp; memindai QR di lokasi gedung terkait.</p>
           </div>
         </div>
+        <div id="search-satpam"></div>
         <div class="table-wrap"><div id="tbl-satpam-gedung"></div></div>
       </div>
     </section>
@@ -182,6 +185,7 @@
           </div>
           <button type="button" class="btn" data-aksi="tambah-jurusan">+ Tambah Jurusan</button>
         </div>
+        <div id="search-jurusan"></div>
         <div class="table-wrap"><div id="tbl-jurusan"></div></div>
       </div>
       <div class="card" style="margin-top:18px">
@@ -192,6 +196,7 @@
           </div>
           <button type="button" class="btn" data-aksi="tambah-jabatan">+ Tambah Jabatan</button>
         </div>
+        <div id="search-jabatan"></div>
         <div class="table-wrap"><div id="tbl-jabatan"></div></div>
       </div>
     </section>
@@ -206,6 +211,7 @@
           </div>
           <button type="button" class="btn" data-aksi="tambah-user">+ Buat Akun</button>
         </div>
+        <div id="search-users"></div>
         <div class="table-wrap"><div id="tbl-users"></div></div>
       </div>
     </section>
@@ -228,6 +234,7 @@
 <script src="../assets/js/api.js"></script>
 <script src="../assets/js/ui.js"></script>
 <script src="../assets/js/shell.js"></script>
+<script src="../assets/js/admin-search.js"></script>
 <script src="../assets/js/listtools.js"></script>
 <script src="../assets/js/timeline.js"></script>
 <script src="../assets/js/admin-kelola.js"></script>
@@ -249,10 +256,10 @@ const TD = '';
 
 const store = { gedung: [], reservasi: [], users: [], logs: [], satpam: [], alur: {} };
 async function loadStore() {
-  const [g, d, l] = await Promise.all([API.getGedung(), API.dashboardAdmin(), API.logAktivitas()]);
+  const [g, d, l] = await Promise.all([API.getGedung(), API.dashboardAdmin(), ambilSemua((page, per) => API.logAktivitas({ page, per_page: per }), 100, 3)]);
   if (g.status === 'success') store.gedung = g.data || [];
   if (d.status === 'success') store.reservasi = d.data_reservasi || [];
-  if (l.status === 'success') store.logs = l.data || [];          // urutan: terbaru di atas
+  if (!l.error) store.logs = l.rows || [];                         // urutan: terbaru di atas (hingga 300 log terbaru untuk pencarian cepat)
 }
 
 /* Render Data Dashboard */
@@ -278,25 +285,69 @@ async function renderDashboard() {
   // Fasilitas Kampus & Status Operasional (filter status + status alur: admin-kelola.js)
   await renderDashGedung();
 
-  // Log Aktivitas Ringkas
-  const logs = store.logs;
-  $('#log-summary').innerHTML = logs.slice(0, 4).map((l) => `
+  // Log Aktivitas Ringkas (dengan pencarian cepat)
+  fLogRingkas = fLogRingkas || AdminSearch.pastikan('#search-log-summary', {
+    placeholder: 'Cari aktivitas, target, atau nama pengguna...', onChange: gambarLogRingkas
+  });
+  gambarLogRingkas();
+}
+
+let fLogRingkas = null;
+const LOG_RINGKAS_DEFAULT = 4, LOG_RINGKAS_CARI = 8;
+
+const teksLog = (l) => [l.nama_admin, l.jenis_aktivitas, l.target_entitas, l.detail, l.created_at, AdminSearch.tgl(l.created_at)];
+
+function gambarLogRingkas() {
+  const q = fLogRingkas ? fLogRingkas.value : '';
+  const cocok = q ? store.logs.filter((l) => AdminSearch.match(teksLog(l), q)) : store.logs;
+  if (fLogRingkas) { fLogRingkas.setCount(cocok.length, store.logs.length); }
+  const batas = q ? LOG_RINGKAS_CARI : LOG_RINGKAS_DEFAULT;
+  const tampil = cocok.slice(0, batas);
+  let html = tampil.map((l) => `
     <div class="log-item">
       <div class="t">${esc(l.jenis_aktivitas)}: ${esc(l.target_entitas || '')}</div>
       <div class="d">${esc(l.detail)}</div>
-      <div class="w">${esc(l.created_at)}</div>
+      <div class="w">${l.nama_admin ? esc(l.nama_admin) + ' &middot; ' : ''}${esc(l.created_at)}</div>
     </div>
-  `).join('') || '<div class="empty-note">Belum ada aktivitas tercatat.</div>';
+  `).join('') || (q ? AdminSearch.emptyBlock(fLogRingkas) : '<div class="empty-note">Belum ada aktivitas tercatat.</div>');
+  if (q && cocok.length > batas) {
+    html += `<button type="button" class="text-link" data-cari-log="1">Lihat ${cocok.length - batas} hasil lainnya di Log Aktivitas &rarr;</button>`;
+  }
+  $('#log-summary').innerHTML = html;
 }
 
-/* Render Monitoring Semua Reservasi (pencarian, filter, paginasi di sisi server: admin/cari_reservasi.php) */
+/* Render Monitoring Semua Reservasi.
+   Filter status/gedung/tanggal diambil dari server (admin/cari_reservasi.php), seluruh halaman hasilnya dikumpulkan sekali,
+   lalu kata kunci disaring di sisi klien secara real-time (nama kegiatan, organisasi/OKI, PJ, gedung, tanggal, nomor). */
 let monitoringBar = null;
+const monCache = { kunci: null, rows: [], total: 0 };
+let monToken = 0, logToken = 0;
+
+// Mengumpulkan semua halaman hasil (maks. 2000 baris) untuk satu kombinasi filter server
+async function ambilSemua(fetchHalaman, perPage = 100, maksHalaman = 20) {
+  let rows = [], total = 0, pertama = null;
+  for (let page = 1; page <= maksHalaman; page++) {
+    const res = await fetchHalaman(page, perPage);
+    if (res.status !== 'success') { return { error: res }; }
+    if (!pertama) { pertama = res; }
+    const data = res.data || [];
+    total = Number(res.total) || 0;
+    rows = rows.concat(data);
+    if (!data.length || rows.length >= total) { break; }
+  }
+  return { rows, total, pertama };
+}
+
+// Catatan bila data yang dimuat lebih sedikit dari total di server (pencarian hanya mencakup yang termuat)
+const catatanBatas = (cache) => (cache.total > cache.rows.length
+  ? `<div class="as-meta" style="margin-top:8px">Pencarian mencakup ${cache.rows.length} dari ${cache.total} data terbaru. Persempit dengan filter untuk mencari data lainnya.</div>` : '');
+
 async function renderMonitoring() {
   if (!store.gedung.length) { await loadStore(); }
   if (!monitoringBar) {
     monitoringBar = ListTools.bar({
-      host: $('#filter-monitoring'), pagerHost: $('#pager-monitoring'), perPage: 10, dates: true,
-      placeholder: 'Cari nomor, kegiatan, organisasi, atau penanggung jawab...',
+      host: $('#filter-monitoring'), pagerHost: $('#pager-monitoring'), perPage: 10, dates: true, uniformSearch: true,
+      placeholder: 'Cari nama kegiatan, organisasi/OKI, gedung, atau tanggal...',
       statuses: [
         { value: 'In-Progress', label: 'In-Progress' }, { value: 'Need-Revision', label: 'Need-Revision' },
         { value: 'Approved', label: 'Approved' }, { value: 'Rejected', label: 'Rejected' }, { value: 'Dibatalkan', label: 'Dibatalkan Sistem' }
@@ -305,18 +356,33 @@ async function renderMonitoring() {
       onChange: muatMonitoring
     });
   }
-  muatMonitoring(monitoringBar.state);
+  muatMonitoring(monitoringBar.state, true);
 }
 
-async function muatMonitoring(st) {
+const teksReservasi = (r) => [
+  r.nomor_pengajuan, r.nama_acara, r.nama_organisasi, r.penanggung_jawab_nama, r.penanggung_jawab_kontak, r.nama_gedung,
+  r.posisi_approval, r.status_akhir, UI.STATUS_LABEL[r.status_akhir],
+  AdminSearch.tgl(r.tgl_mulai), AdminSearch.tgl(r.tgl_selesai), r.tgl_mulai, r.tgl_selesai
+];
+
+async function muatMonitoring(st, paksa) {
   const box = $('#tbl-semua-reservasi');
-  box.style.opacity = '.55';
-  const res = await API.cariReservasi({ q: st.q, status: st.status, gedung_id: st.gedung, dari: st.dari, sampai: st.sampai, page: st.page, per_page: st.perPage });
-  box.style.opacity = '';
-  if (res.status !== 'success') { UI.toast(res.message, 'bad'); box.innerHTML = '<div class="empty-note">Data reservasi tidak dapat dimuat.</div>'; return; }
-  monitoringBar.setTotal(res.total, res.total_halaman, res.page);
-  const menyaring = st.q || st.status || st.gedung || st.dari || st.sampai;
-  const list = res.data || [];
+  const kunci = [st.status, st.gedung, st.dari, st.sampai].join('|');
+  if (paksa || monCache.kunci !== kunci) {          // hanya filter server yang berubah -> ambil ulang; ketikan kata kunci tidak memanggil server
+    const tk = ++monToken;
+    box.style.opacity = '.55';
+    const hasil = await ambilSemua((page, per) => API.cariReservasi({ status: st.status, gedung_id: st.gedung, dari: st.dari, sampai: st.sampai, page, per_page: per }));
+    if (tk !== monToken) { return; }                // hasil usang (filter sudah berganti lagi)
+    box.style.opacity = '';
+    if (hasil.error) { UI.toast(hasil.error.message, 'bad'); box.innerHTML = '<div class="empty-note">Data reservasi tidak dapat dimuat.</div>'; monCache.kunci = null; return; }
+    monCache.kunci = kunci; monCache.rows = hasil.rows; monCache.total = hasil.total;
+  }
+  const semua = monCache.rows.filter((r) => AdminSearch.match(teksReservasi(r), st.q));
+  const hal = ListTools.paginate(semua, Object.assign({}, st, { q: '' }), { teks: () => '' });
+  monitoringBar.setTotal(hal.total, hal.totalHalaman, hal.halaman);
+  if (monitoringBar.search) { monitoringBar.search.setCount(semua.length, monCache.rows.length); }
+  const menyaring = st.status || st.gedung || st.dari || st.sampai;
+  const list = hal.items;
 
   box.innerHTML = `
     <table class="table">
@@ -345,40 +411,60 @@ async function muatMonitoring(st) {
               ${r.status_akhir === 'Approved' ? `<a href="${API.verifyUrl(r.id_reservasi)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Surat &amp; QR</a>` : ''}
             </td>
           </tr>
-        `).join('') || `<tr><td colspan="7" style="text-align:center;color:#94A3B8">${menyaring ? 'Tidak ada pengajuan yang cocok dengan pencarian/filter.' : 'Belum ada pengajuan reservasi.'}</td></tr>`}
+        `).join('') || AdminSearch.emptyRow(7, monitoringBar.search, menyaring ? 'Tidak ada pengajuan yang cocok dengan filter.' : 'Belum ada pengajuan reservasi.', menyaring ? 'Filter status/gedung/tanggal ikut berlaku; coba atur ulang filter.' : '')}
       </tbody>
     </table>
+    ${catatanBatas(monCache)}
   `;
 }
 
 /* Render Fasilitas & Ruangan, Data Master, Kelola Akun, Alur Persetujuan, dan Penugasan Satpam: lihat assets/js/admin-kelola.js */
 
-/* Render Audit Logs (pencarian, filter jenis & tanggal, paginasi di sisi server: admin/log_aktivitas.php) */
+/* Render Audit Logs. Filter jenis & tanggal dari server (admin/log_aktivitas.php); kata kunci disaring di klien secara real-time
+   (nama aktor, jenis aksi, target, keterangan, waktu/tanggal). */
 let logBar = null;
+const logCache = { kunci: null, rows: [], total: 0, jenis: [] };
+
 async function renderLogs() {
   if (!logBar) {
     logBar = ListTools.bar({
-      host: $('#filter-logs'), pagerHost: $('#pager-logs'), perPage: 20, dates: true,
-      placeholder: 'Cari aktivitas, target, atau nama admin...',
+      host: $('#filter-logs'), pagerHost: $('#pager-logs'), perPage: 20, dates: true, uniformSearch: true,
+      placeholder: 'Cari nama pengguna, jenis aksi, atau keterangan aktivitas...',
       statuses: [], statusLabel: 'Semua Jenis',
       onChange: muatLogs
     });
   }
-  muatLogs(logBar.state);
+  if (store.logQ != null && logBar.search) {     // datang dari tombol "Lihat hasil lainnya" di panel Aktivitas Terkini
+    logBar.search.setValue(store.logQ, true);
+    logBar.state.q = store.logQ; logBar.state.page = 1;
+    store.logQ = null;
+  }
+  muatLogs(logBar.state, true);
 }
 
-async function muatLogs(st) {
+async function muatLogs(st, paksa) {
   const box = $('#tbl-audit-logs');
-  const res = await API.logAktivitas({ q: st.q, jenis: st.status, dari: st.dari, sampai: st.sampai, page: st.page, per_page: st.perPage });
-  if (res.status !== 'success') { UI.toast(res.message, 'bad'); box.innerHTML = '<div class="empty-note">Log tidak dapat dimuat.</div>'; return; }
-  // isi dropdown jenis dari data server (sekali, mempertahankan pilihan saat ini)
-  const pilih = logBar.el.querySelector('[data-f="status"]');
-  if (pilih && pilih.options.length - 1 !== (res.daftar_jenis || []).length) {
-    pilih.innerHTML = '<option value="">Semua Jenis</option>' + (res.daftar_jenis || []).map((j) => `<option value="${esc(j)}"${j === st.status ? ' selected' : ''}>${esc(j)}</option>`).join('');
+  const kunci = [st.status, st.dari, st.sampai].join('|');
+  if (paksa || logCache.kunci !== kunci) {
+    const tk = ++logToken;
+    const hasil = await ambilSemua((page, per) => API.logAktivitas({ jenis: st.status, dari: st.dari, sampai: st.sampai, page, per_page: per }));
+    if (tk !== logToken) { return; }
+    if (hasil.error) { UI.toast(hasil.error.message, 'bad'); box.innerHTML = '<div class="empty-note">Log tidak dapat dimuat.</div>'; logCache.kunci = null; return; }
+    logCache.kunci = kunci; logCache.rows = hasil.rows; logCache.total = hasil.total;
+    // daftar jenis dikumpulkan dari data (sekali, mempertahankan pilihan saat ini)
+    const dariServer = hasil.pertama && hasil.pertama.daftar_jenis;
+    if (!st.status) { logCache.jenis = Array.isArray(dariServer) && dariServer.length ? dariServer : Array.from(new Set(hasil.rows.map((l) => l.jenis_aktivitas).filter(Boolean))).sort(); }
   }
-  logBar.setTotal(res.total, res.total_halaman, res.page);
-  const logs = res.data || [];
-  const menyaring = st.q || st.status || st.dari || st.sampai;
+  const pilih = logBar.el.querySelector('[data-f="status"]');
+  if (pilih && pilih.options.length - 1 !== logCache.jenis.length) {
+    pilih.innerHTML = '<option value="">Semua Jenis</option>' + logCache.jenis.map((j) => `<option value="${esc(j)}"${j === st.status ? ' selected' : ''}>${esc(j)}</option>`).join('');
+  }
+  const semua = logCache.rows.filter((l) => AdminSearch.match(teksLog(l), st.q));
+  const hal = ListTools.paginate(semua, Object.assign({}, st, { q: '' }), { teks: () => '' });
+  logBar.setTotal(hal.total, hal.totalHalaman, hal.halaman);
+  if (logBar.search) { logBar.search.setCount(semua.length, logCache.rows.length); }
+  const menyaring = st.status || st.dari || st.sampai;
+  const logs = hal.items;
   box.innerHTML = `
     <table class="table">
       <thead>
@@ -399,9 +485,10 @@ async function muatLogs(st) {
             <td class="${TD}"><span class="badge" style="background:#F1F5F9; color:#475569;">${esc(l.target_entitas || '-')}</span></td>
             <td class="${TD}">${esc(l.detail || '-')}</td>
           </tr>
-        `).join('') || `<tr><td colspan="5" style="text-align:center;color:#94A3B8">${menyaring ? 'Tidak ada aktivitas yang cocok dengan pencarian/filter.' : 'Belum ada aktivitas tercatat.'}</td></tr>`}
+        `).join('') || AdminSearch.emptyRow(5, logBar.search, menyaring ? 'Tidak ada aktivitas yang cocok dengan filter.' : 'Belum ada aktivitas tercatat.', menyaring ? 'Filter jenis/tanggal ikut berlaku; coba atur ulang filter.' : '')}
       </tbody>
     </table>
+    ${catatanBatas(logCache)}
   `;
 }
 
@@ -436,6 +523,7 @@ function show(key) {
 }
 
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-cari-log]')) { store.logQ = fLogRingkas ? fLogRingkas.value : ''; show('logs'); return; }
   const m = e.target.closest('[data-menu]'), g = e.target.closest('[data-goto]');
   if (m) show(m.dataset.menu);
   if (g) show(g.dataset.goto);
