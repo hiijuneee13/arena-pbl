@@ -230,21 +230,28 @@
         UI.toast('Ukuran foto maksimal 2MB!', 'bad');
         return;
       }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const dataUrl = event.target.result;
-        Auth.setPhoto(email, dataUrl);
-        syncAvatarEverywhere(dataUrl);
+      UI.toast('Mengunggah foto...', 'ok');
+      Auth.uploadPhoto(file).then((res) => {
+        fileInput.value = '';
+        if (!res.ok) {
+          UI.toast(res.message || 'Gagal mengunggah foto profil.', 'bad');
+          return;
+        }
+        syncAvatarEverywhere(Auth.getPhoto(email));
         UI.toast('Foto profil berhasil diperbarui!', 'ok');
-      };
-      reader.readAsDataURL(file);
+      });
     };
 
     // Event Hapus Foto
     $('#btn-remove-photo').onclick = () => {
-      Auth.setPhoto(email, null);
-      syncAvatarEverywhere(null);
-      UI.toast('Foto profil dikembalikan ke avatar bawaan.', 'ok');
+      Auth.removePhoto().then((res) => {
+        if (!res.ok) {
+          UI.toast(res.message || 'Gagal menghapus foto profil.', 'bad');
+          return;
+        }
+        syncAvatarEverywhere(null);
+        UI.toast('Foto profil dikembalikan ke avatar bawaan.', 'ok');
+      });
     };
 
     // Event Simpan Nomor HP
