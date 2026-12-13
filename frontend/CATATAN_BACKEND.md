@@ -94,3 +94,8 @@ Kode: `assets/js/admin-search.js` (komponen), dipakai oleh `listtools.js` (opsi 
 - Breakpoint: Desktop >= 1024 (sidebar & topbar melayang), Tablet 768-1023 (sidebar ramping 216px; toolbar: kolom cari satu baris penuh + filter grid 3 kolom), Mobile <= 767 (sidebar jadi drawer dengan hamburger + overlay; kontrol vertikal selebar penuh, tinggi 44px).
 - Semua input/select/tombol filter/kolom cari/pill status tingginya 40px di desktop & tablet (aturan di akhir `main.css` dan CSS di `listtools.js`).
 - Titik drawer dipindah dari 900px ke 767px (`main.css` dan `responsive.js`), berlaku untuk semua dashboard.
+
+## Toolbar filter minimalis (listtools.js)
+
+- Desktop >= 1200px: satu baris, tidak membungkus (`nowrap`): Cari (`flex 1.4`, min 180px), Status/Gedung 140px, Dari/Sampai 132px, `↺ Reset` di ujung kanan. Tinggi 38px, font 12.5px, radius 8px, label 10px.
+- < 1200px: grid 4 kolom -> Cari (3 kolom) + Reset sebaris, lalu Status | Gedung, Dari | Sampai (2-2).

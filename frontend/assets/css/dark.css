@@ -414,3 +414,5 @@ html[data-theme="dark"] .as-empty-btn { border-color: #475569; color: #93C5FD; }
 html[data-theme="dark"] .as-empty-btn:hover { background: rgba(59, 130, 246, .18); }
 html[data-theme="dark"] .as-hit { color: #93C5FD; }
 html[data-theme="dark"] .as-count { color: #94A3B8; }
+html[data-theme="dark"] .lt-reset { color: #CBD5E1; }
+html[data-theme="dark"] .lt-reset:hover { background: #1E293B; color: #F8FAFC; }

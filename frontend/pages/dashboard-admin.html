@@ -347,7 +347,7 @@ async function renderMonitoring() {
   if (!monitoringBar) {
     monitoringBar = ListTools.bar({
       host: $('#filter-monitoring'), pagerHost: $('#pager-monitoring'), perPage: 10, dates: true, uniformSearch: true,
-      placeholder: 'Cari nama kegiatan, organisasi/OKI, gedung, atau tanggal...',
+      placeholder: 'Cari kegiatan, OKI, nomor...',
       statuses: [
         { value: 'In-Progress', label: 'In-Progress' }, { value: 'Need-Revision', label: 'Need-Revision' },
         { value: 'Approved', label: 'Approved' }, { value: 'Rejected', label: 'Rejected' }, { value: 'Dibatalkan', label: 'Dibatalkan Sistem' }

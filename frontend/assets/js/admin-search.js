@@ -77,7 +77,7 @@
   .as-wrap { display:flex; flex-direction:column; min-width:0; flex:1 1 280px; max-width:440px; }
   .as-field { position:relative; display:flex; align-items:center; width:100%; }
   .as-ico { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:#64748B; pointer-events:none; display:flex; }
-  .as-input { width:100%; height:40px; padding:0 40px 0 38px; font:500 13px var(--font-body, inherit); color:var(--text-pure, #020617); background:#FFFFFF; border:1px solid #CBD5E1; border-radius:12px; outline:none; transition:border-color .15s, box-shadow .15s; -webkit-appearance:none; appearance:none; }
+  .as-input { width:100%; height:38px; padding:0 40px 0 38px; font:500 13px var(--font-body, inherit); color:var(--text-pure, #020617); background:#FFFFFF; border:1px solid #CBD5E1; border-radius:8px; outline:none; transition:border-color .15s, box-shadow .15s; -webkit-appearance:none; appearance:none; }
   .as-input::placeholder { color:var(--placeholder, #94A3B8); font-weight:400; }
   .as-input:focus { border-color:var(--accent-soft, #3B82F6); box-shadow:0 0 0 3px rgba(37, 99, 235, .15); }
   .as-input::-webkit-search-cancel-button, .as-input::-webkit-search-decoration { -webkit-appearance:none; display:none; }

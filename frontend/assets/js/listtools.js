@@ -27,13 +27,25 @@
   const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const CSS = `
-  .lt-bar { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin:0 0 14px; }
-  .lt-field { display:flex; flex-direction:column; gap:4px; flex:0 1 160px; min-width:140px; }
-  .lt-field.lt-grow { flex:1 1 240px; min-width:240px; }
-  .lt-field label { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#64748B; line-height:1.2; }
-  .lt-field .input, .lt-field .select { height:40px; box-sizing:border-box; padding:0 12px; font-size:13px; border-radius:12px; }
+  .lt-bar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin:12px 0; }
+  .lt-field { display:flex; flex-direction:column; gap:3px; flex:0 0 140px; min-width:0; }
+  .lt-field.lt-grow { flex:1.4 1 180px; min-width:180px; }
+  .lt-field.lt-date { flex-basis:132px; }
+  .lt-field label { font-size:10px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#64748B; line-height:1.2; }
+  .lt-field .input, .lt-field .select { height:38px; box-sizing:border-box; padding:0 10px; font-size:12.5px; border-radius:8px; }
+  .lt-field input[type="date"] { padding:0 8px; }
   .lt-field .as-wrap { flex:0 0 auto; width:100%; max-width:none; }
-  .lt-reset { height:40px; flex:0 0 auto; }
+  .lt-field .as-input { height:38px; border-radius:8px; font-size:12.5px; }
+  .lt-reset { height:38px; flex:0 0 auto; padding:0 12px; border:0 !important; background:transparent; color:#475569; font-weight:600; font-size:12.5px; border-radius:8px; white-space:nowrap; }
+  .lt-reset:hover { background:#F1F5F9; color:#0F172A; }
+  @media (min-width: 1200px) { .lt-bar { flex-wrap:nowrap; } }
+  @media (max-width: 1199px) {
+    .lt-bar { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
+    .lt-field, .lt-field.lt-grow { flex:initial; min-width:0; grid-column:span 2; }
+    .lt-field.lt-grow { grid-column:span 3; order:-2; }
+    .lt-reset { order:-1; grid-column:span 1; width:100%; padding:0 8px; }
+  }
+  @media (max-width: 480px) { .lt-field .input, .lt-field .select, .lt-field .as-input { font-size:16px; } }
   .lt-pager { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin:14px 0 4px; font-size:13px; color:#64748B; }
   .lt-pages { display:flex; gap:6px; flex-wrap:wrap; }
   .lt-pages button { min-width:36px; height:36px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; color:#0F172A; font-weight:600; cursor:pointer; }
@@ -61,9 +73,9 @@
       <div class="lt-field lt-grow"${seragam ? ' data-as-slot' : ''}><label>Cari</label>${seragam ? '' : `<input type="search" class="input" data-f="q" placeholder="${E(cfg.placeholder || 'Cari...')}" maxlength="100" autocomplete="off">`}</div>
       ${cfg.statuses ? `<div class="lt-field"><label>Status</label><select class="select" data-f="status">${opsi(cfg.statuses, cfg.statusLabel || 'Semua Status')}</select></div>` : ''}
       ${cfg.gedung ? `<div class="lt-field"><label>Gedung</label><select class="select" data-f="gedung">${opsi(cfg.gedung, 'Semua Gedung')}</select></div>` : ''}
-      ${cfg.dates ? `<div class="lt-field"><label>Dari Tanggal</label><input type="date" class="input" data-f="dari"></div>
-                     <div class="lt-field"><label>Sampai Tanggal</label><input type="date" class="input" data-f="sampai"></div>` : ''}
-      <button type="button" class="btn btn-ghost btn-sm lt-reset" data-f="reset">Reset</button>`;
+      ${cfg.dates ? `<div class="lt-field lt-date"><label>Dari</label><input type="date" class="input" data-f="dari"></div>
+                     <div class="lt-field lt-date"><label>Sampai</label><input type="date" class="input" data-f="sampai"></div>` : ''}
+      <button type="button" class="btn btn-ghost btn-sm lt-reset" data-f="reset" title="Atur ulang pencarian dan filter">&#8634; Reset</button>`;
     cfg.host.innerHTML = '';
     cfg.host.appendChild(wadah);
 
@@ -79,8 +91,7 @@
         placeholder: cfg.placeholder, debounce: cfg.searchDebounce == null ? 150 : cfg.searchDebounce,
         onChange: (q) => { state.q = q; ubah(true); }
       });
-      cari.el.style.maxWidth = 'none';
-      wadah.querySelector('[data-as-slot]').appendChild(cari.el);
+            wadah.querySelector('[data-as-slot]').appendChild(cari.el);
     }
 
     const pager = document.createElement('div');

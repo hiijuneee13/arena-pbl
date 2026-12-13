@@ -1515,10 +1515,9 @@ img, svg, video { max-width: 100%; }
    ===================================================================== */
 
 /* Tinggi seragam 40px untuk input, select, tombol filter, dan kolom cari */
-.lt-field .input, .lt-field .select, .lt-reset, .as-input { height: 40px; box-sizing: border-box; }
-.lt-field .input, .lt-field .select { padding: 0 12px; }
-.seg { box-sizing: border-box; height: 40px; align-items: center; }
-.seg button { height: 32px; }
+.as-input { height: 38px; box-sizing: border-box; border-radius: 8px; font-size: 12.5px; }
+.seg { box-sizing: border-box; height: 38px; align-items: center; }
+.seg button { height: 30px; }
 
 /* Tabel: kolom proporsional, judul tidak terpotong, tombol aksi satu baris */
 .table th, .table td { padding-left: 10px; padding-right: 10px; }
@@ -1535,10 +1534,6 @@ img, svg, video { max-width: 100%; }
   .app-topbar { padding: 10px 16px; }
   .main { padding-right: 0; }
   .table-wrap > .table:not(.rcards) { min-width: 640px; }
-  .lt-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
-  .lt-field, .lt-field.lt-grow { min-width: 0; flex: initial; }
-  .lt-field.lt-grow { grid-column: 1 / -1; }
-  .lt-reset { width: 100%; }
   .gf-bar .as-wrap, .as-bar .as-wrap { flex: 1 1 100%; max-width: none; }
   .gf-bar .as-wrap { order: -1; }
 }
@@ -1546,17 +1541,13 @@ img, svg, video { max-width: 100%; }
 /* ---------- Mobile <=767 ---------- */
 @media (max-width: 767px) {
   .grid.cols-5, .grid.cols-4, .grid.cols-3, .grid.cols-2, .stat-row { grid-template-columns: minmax(0, 1fr); }
-  .lt-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
-  .lt-field, .lt-field.lt-grow { width: 100%; min-width: 0; flex: initial; }
-  .lt-field .input, .lt-field .select, .lt-reset, .as-input { height: 44px; }
-  .lt-reset { width: 100%; }
   .lt-pager { flex-direction: column; align-items: stretch; text-align: center; }
   .lt-pages { justify-content: center; }
   .gf-bar { flex-direction: column; align-items: stretch; gap: 12px; }
   .gf-bar .as-wrap, .as-bar .as-wrap { flex: 1 1 100%; max-width: none; width: 100%; }
   .gf-bar .as-wrap { order: -1; }
-  .seg { width: 100%; height: 44px; }
-  .seg button { flex: 1; justify-content: center; height: 36px; }
+  .seg { width: 100%; }
+  .seg button { flex: 1; justify-content: center; }
   .card-head > .btn, .card-head > .head-actions, .head-actions .btn, .page-head .btn { width: 100%; justify-content: center; }
   .card-head { align-items: stretch; }
   .table-wrap > .table:not(.rcards) { min-width: 600px; }
