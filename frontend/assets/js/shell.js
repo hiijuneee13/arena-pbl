@@ -7,11 +7,65 @@
 (function (global) {
   'use strict';
 
+  // Resolusi otomatis URL endpoint foto.php berdasarkan lokasi shell.js
+  const SCRIPT_SRC = document.currentScript && document.currentScript.src;
+  const FOTO_API = SCRIPT_SRC
+    ? new URL('../../../backend/api/auth/foto.php', SCRIPT_SRC).href
+    : (window.location.pathname.includes('/pages/')
+        ? '../../backend/api/auth/foto.php'
+        : '../backend/api/auth/foto.php');
+
+  let currentAvatarUrl = null;
+
+  function defaultAvatarSvg(size) {
+    if (size === 'large') {
+      return `<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="38" r="20" fill="none" stroke="#2563EB" stroke-width="6"/><path d="M15 90c4-22 18-32 35-32s31 10 35 32" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round"/></svg>`;
+    }
+    return `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="15" r="6" fill="none" stroke="#2563EB" stroke-width="2.5"/><path d="M8 33c1.5-6.5 6.5-10 12-10s10.5 3.5 12 10" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  }
+
+  function applyAvatarToDOM(photoUrl) {
+    currentAvatarUrl = photoUrl || null;
+
+    const modalPreview = document.getElementById('pf-avatar-preview');
+    if (modalPreview) {
+      modalPreview.innerHTML = currentAvatarUrl
+        ? `<img src="${currentAvatarUrl}" alt="Foto Profil" class="pf-avatar-img-tag">`
+        : defaultAvatarSvg('large');
+    }
+
+    document.querySelectorAll('.avatar, #header-avatar').forEach((el) => {
+      if (currentAvatarUrl) {
+        el.innerHTML = `<img src="${currentAvatarUrl}" alt="Foto Profil" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
+      } else {
+        el.innerHTML = defaultAvatarSvg('small');
+      }
+    });
+  }
+
+  async function loadServerAvatar() {
+    try {
+      const res = await fetch(`${FOTO_API}?aksi=info`, {
+        method: 'GET',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.status === 'success' && data.ada) {
+        applyAvatarToDOM(`${FOTO_API}?v=${data.v || Date.now()}`);
+      } else {
+        applyAvatarToDOM(null);
+      }
+    } catch (_) {
+      // Abaikan jika offline; tetap tampilkan avatar bawaan
+    }
+  }
+
   /* ---------- Dashboard Pengaturan Profil & Akun per Akun ----------
-     - User TIDAK BISA ganti nama (terkunci resmi dari PDDIKTI/Kampus)
-     - User BISA ganti foto profil (unggah foto baru / hapus foto)
-     - User BISA ganti password (validasi sandi lama, sandi baru, konfirmasi)
-     - User BISA update nomor kontak/WhatsApp
+- User TIDAK BISA ganti nama (terkunci resmi dari PDDIKTI/Kampus)
+- User BISA ganti foto profil (unggah foto baru / hapus foto)
+- User BISA ganti password (validasi sandi lama, sandi baru, konfirmasi)
+- User BISA update nomor kontak/WhatsApp
   ------------------------------------------------------------------- */
   function profileEditor(userOverride, opener) {
     const esc = UI.esc;
@@ -20,8 +74,7 @@
 
     const email = user.email || '';
     const org = user.organisasi && user.organisasi.nama_organisasi;
-    const currentPhoto = global.Auth ? Auth.getPhoto(email) : null;
-    const currentPhone = global.Auth ? Auth.getPhone(email) : '';
+    const currentPhone = (global.Auth && Auth.getPhone) ? Auth.getPhone(email) : '';
 
     const overlay = document.createElement('div');
     overlay.className = 'overlay profile-overlay';
@@ -30,7 +83,7 @@
       if (photoUrl) {
         return `<img src="${photoUrl}" alt="Foto Profil" class="pf-avatar-img-tag">`;
       }
-      return `<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="38" r="20" fill="none" stroke="#2563EB" stroke-width="6"/><path d="M15 90c4-22 18-32 35-32s31 10 35 32" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round"/></svg>`;
+      return defaultAvatarSvg('large');
     }
 
     overlay.innerHTML = `
@@ -47,7 +100,7 @@
         <div class="pf-user-card">
           <div class="pf-avatar-wrap">
             <div class="pf-avatar-box" id="pf-avatar-preview">
-              ${renderAvatarHtml(currentPhoto)}
+              ${renderAvatarHtml(currentAvatarUrl)}
             </div>
             <label class="pf-avatar-camera" title="Ganti foto profil">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
@@ -169,7 +222,6 @@
       const move = (ev) => {
         const r = card.getBoundingClientRect();
         const nx = ev.clientX - sx, ny = ev.clientY - sy;
-        // jaga agar judul tetap terlihat di dalam layar
         const curX = r.left - dx, curY = r.top - dy;
         dx = Math.min(Math.max(nx, 40 - r.width - curX + 0), window.innerWidth - 40 - curX);
         dy = Math.min(Math.max(ny, -curY), window.innerHeight - 60 - curY);
@@ -182,6 +234,7 @@
 
     function open() {
       dx = 0; dy = 0; card.style.animation = ''; card.style.transform = ''; card.style.width = ''; card.style.height = '';
+      applyAvatarToDOM(currentAvatarUrl);
       overlay.classList.add('open');
       document.addEventListener('keydown', onKey);
     }
@@ -202,54 +255,87 @@
       };
     });
 
-    // Event Unggah Foto
+    // Event Unggah Foto ke Neon Object Storage (backend/api/auth/foto.php)
     const fileInput = $('#pf-file-input');
-    const avatarBox = $('#pf-avatar-preview');
+    const btnUpload = $('#btn-trigger-upload');
+    const btnRemove = $('#btn-remove-photo');
 
-    function syncAvatarEverywhere(photoUrl) {
-      avatarBox.innerHTML = renderAvatarHtml(photoUrl);
-      document.querySelectorAll('.avatar, #header-avatar').forEach((el) => {
-        if (photoUrl) {
-          el.innerHTML = `<img src="${photoUrl}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
-        } else {
-          el.innerHTML = `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="15" r="6" fill="none" stroke="#2563EB" stroke-width="2.5"/><path d="M8 33c1.5-6.5 6.5-10 12-10s10.5 3.5 12 10" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/></svg>`;
-        }
-      });
-    }
-
-    $('#btn-trigger-upload').onclick = () => fileInput.click();
-    fileInput.onchange = (e) => {
-      const file = e.target.files[0];
+    btnUpload.onclick = () => fileInput.click();
+    fileInput.onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
-      if (!file.type.startsWith('image/')) {
-        UI.toast('Berkas harus berupa gambar (JPG, PNG, atau WEBP)!', 'bad');
+
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        UI.toast('Foto harus berformat JPG, PNG, atau WEBP!', 'bad');
+        fileInput.value = '';
         return;
       }
       if (file.size > 2 * 1024 * 1024) {
-        UI.toast('Ukuran foto maksimal 2MB!', 'bad');
+        UI.toast('Ukuran foto maksimal 2 MB!', 'bad');
+        fileInput.value = '';
         return;
       }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const dataUrl = event.target.result;
-        Auth.setPhoto(email, dataUrl);
-        syncAvatarEverywhere(dataUrl);
-        UI.toast('Foto profil berhasil diperbarui!', 'ok');
-      };
-      reader.readAsDataURL(file);
+
+      const formData = new FormData();
+      formData.append('foto', file);
+
+      btnUpload.disabled = true;
+      btnUpload.textContent = 'Mengunggah...';
+      try {
+        const res = await fetch(FOTO_API, {
+          method: 'POST',
+          body: formData,
+          credentials: 'same-origin',
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.status !== 'success') {
+          UI.toast(data.message || 'Gagal mengunggah foto profil.', 'bad');
+          return;
+        }
+
+        applyAvatarToDOM(`${FOTO_API}?v=${data.v || Date.now()}`);
+        UI.toast(data.message || 'Foto profil berhasil diperbarui!', 'ok');
+      } catch (_) {
+        UI.toast('Terjadi kesalahan jaringan saat mengunggah foto.', 'bad');
+      } finally {
+        btnUpload.disabled = false;
+        btnUpload.textContent = 'Unggah Foto Baru';
+        fileInput.value = '';
+      }
     };
 
-    // Event Hapus Foto
-    $('#btn-remove-photo').onclick = () => {
-      Auth.setPhoto(email, null);
-      syncAvatarEverywhere(null);
-      UI.toast('Foto profil dikembalikan ke avatar bawaan.', 'ok');
+    // Event Hapus Foto (Gunakan Avatar Bawaan)
+    btnRemove.onclick = async () => {
+      btnRemove.disabled = true;
+      try {
+        const res = await fetch(`${FOTO_API}?aksi=hapus`, {
+          method: 'POST',
+          credentials: 'same-origin',
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.status !== 'success') {
+          UI.toast(data.message || 'Gagal menghapus foto profil.', 'bad');
+          return;
+        }
+
+        applyAvatarToDOM(null);
+        UI.toast('Foto profil dikembalikan ke avatar bawaan.', 'ok');
+      } catch (_) {
+        UI.toast('Terjadi kesalahan jaringan saat menghapus foto.', 'bad');
+      } finally {
+        btnRemove.disabled = false;
+      }
     };
 
     // Event Simpan Nomor HP
     $('#btn-save-phone').onclick = () => {
       const phone = $('#pf-input-phone').value.trim();
-      Auth.setPhone(email, phone);
+      if (global.Auth && Auth.setPhone) {
+        Auth.setPhone(email, phone);
+      }
       UI.toast('Nomor kontak berhasil disimpan!', 'ok');
     };
 
@@ -433,8 +519,6 @@
 
     const org = user.organisasi && user.organisasi.nama_organisasi;
     const display = (user.role === 'Mahasiswa' && org) ? org.split(' - ')[0] : user.nama;
-    const email = user.email || '';
-    const userPhoto = Auth.getPhoto ? Auth.getPhoto(email) : null;
 
     const sub = (meta.tahap
       ? `Masuk Sebagai Approver - <span class="tahap">Tahap</span> : <b>${esc(meta.label)}</b>`
@@ -448,9 +532,9 @@
       ? '<button type="button" class="help" id="btn-bantuan" title="Pusat Bantuan & Tanya Jawab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Bantuan</span></button>'
       : '';
 
-    const avatarHtml = userPhoto
-      ? `<img src="${userPhoto}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`
-      : `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="15" r="6" fill="none" stroke="#2563EB" stroke-width="2.5"/><path d="M8 33c1.5-6.5 6.5-10 12-10s10.5 3.5 12 10" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+    const avatarHtml = currentAvatarUrl
+      ? `<img src="${currentAvatarUrl}" alt="Foto Profil" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`
+      : defaultAvatarSvg('small');
 
     const profileHtml = profile ? `
         <div class="profile" id="profile-trigger" style="cursor:pointer;" title="Klik untuk Buka Pengaturan Akun">
@@ -705,6 +789,11 @@
       const editor = profileEditor(user, btnEdit || profileTrigger);
       if (btnEdit) btnEdit.onclick = (e) => { e.stopPropagation(); editor.open(); };
       if (profileTrigger) profileTrigger.onclick = (e) => { e.stopPropagation(); editor.open(); };
+    }
+
+    // Muat foto profil terbaru dari Neon Object Storage saat dashboard dibuka
+    if (profile) {
+      loadServerAvatar();
     }
 
     document.getElementById('btn-logout').onclick = () => { Auth.logout(); window.location.href = '../login.html'; };
