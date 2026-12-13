@@ -1358,7 +1358,7 @@ a.btn { text-decoration: none; }
 
 /* Modal profil: geser lewat judul */
 .profile-card.dragging .pf-header { cursor: grabbing; }
-@media (min-width: 901px) { .profile-card .pf-header { cursor: grab; user-select: none; touch-action: none; } }
+@media (min-width: 768px) { .profile-card .pf-header { cursor: grab; user-select: none; touch-action: none; } }
 .profile-card.dragging { animation: none; transition: none; }
 .profile-card .pf-header .pf-close { cursor: pointer; }
 @media (max-width: 600px) {
@@ -1381,8 +1381,8 @@ img, svg, video { max-width: 100%; }
   .table-wrap > .table:not(.rcards) { min-width: 560px; }
 }
 
-/* ---------- Drawer sidebar + topbar mobile <=900 ---------- */
-@media (max-width: 900px) {
+/* ---------- Drawer sidebar + topbar mobile <=767 ---------- */
+@media (max-width: 767px) {
   html, body { overflow-x: hidden; }
   body.nav-lock { overflow: hidden; }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; padding: 12px; gap: 0; }
@@ -1491,7 +1491,7 @@ img, svg, video { max-width: 100%; }
 .pass-wrap .toggle-pwd:hover { color: #0F172A; }
 
 /* ---- Filter status gedung (pill) + status alur persetujuan ---- */
-.gf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
+.gf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 14px; }
 .seg { display: inline-flex; gap: 4px; padding: 3px; background: #F1F5F9; border: 1px solid var(--line); border-radius: 999px; }
 .seg button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; font: 600 12.5px var(--font-body, inherit); color: #64748B; background: transparent; border: 0; border-radius: 999px; cursor: pointer; transition: background var(--dur), color var(--dur); }
 .seg button:hover { color: #0F172A; }
@@ -1505,3 +1505,59 @@ img, svg, video { max-width: 100%; }
 .alur-shortcut:hover { background: #FFFBEB; }
 .flash-hl { animation: flashHl 2.4s ease both; }
 @keyframes flashHl { 0%, 60% { box-shadow: 0 0 0 3px #F59E0B, 0 8px 24px rgba(245, 158, 11, .25); } 100% { box-shadow: none; } }
+
+
+/* =====================================================================
+   TATA LETAK TOOLBAR (pencarian + filter), TABEL, DAN RESPONSIF
+   Desktop >=1024 : sidebar & topbar melayang terpisah (tidak berubah)
+   Tablet 768-1023: sidebar ramping tetap tampil; toolbar = pencarian satu baris penuh + filter grid 3 kolom
+   Mobile <=767   : sidebar jadi drawer (hamburger + overlay); semua kontrol vertikal selebar penuh
+   ===================================================================== */
+
+/* Tinggi seragam 40px untuk input, select, tombol filter, dan kolom cari */
+.lt-field .input, .lt-field .select, .lt-reset, .as-input { height: 40px; box-sizing: border-box; }
+.lt-field .input, .lt-field .select { padding: 0 12px; }
+.seg { box-sizing: border-box; height: 40px; align-items: center; }
+.seg button { height: 32px; }
+
+/* Tabel: kolom proporsional, judul tidak terpotong, tombol aksi satu baris */
+.table th, .table td { padding-left: 10px; padding-right: 10px; }
+.table th { white-space: nowrap; }
+.table td[style*="nowrap"] .btn, .table td .btn { white-space: nowrap; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+@media (max-width: 1280px) { #tbl-kelola-gedung .table:not(.rcards) { min-width: 980px; } }
+
+/* ---------- Tablet 768-1023 ---------- */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app { grid-template-columns: 216px minmax(0, 1fr); gap: 16px; padding: 12px; }
+  .sidebar { padding: 12px; }
+  .sidebar .menu-item { font-size: 13px; }
+  .app-topbar { padding: 10px 16px; }
+  .main { padding-right: 0; }
+  .table-wrap > .table:not(.rcards) { min-width: 640px; }
+  .lt-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+  .lt-field, .lt-field.lt-grow { min-width: 0; flex: initial; }
+  .lt-field.lt-grow { grid-column: 1 / -1; }
+  .lt-reset { width: 100%; }
+  .gf-bar .as-wrap, .as-bar .as-wrap { flex: 1 1 100%; max-width: none; }
+  .gf-bar .as-wrap { order: -1; }
+}
+
+/* ---------- Mobile <=767 ---------- */
+@media (max-width: 767px) {
+  .grid.cols-5, .grid.cols-4, .grid.cols-3, .grid.cols-2, .stat-row { grid-template-columns: minmax(0, 1fr); }
+  .lt-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
+  .lt-field, .lt-field.lt-grow { width: 100%; min-width: 0; flex: initial; }
+  .lt-field .input, .lt-field .select, .lt-reset, .as-input { height: 44px; }
+  .lt-reset { width: 100%; }
+  .lt-pager { flex-direction: column; align-items: stretch; text-align: center; }
+  .lt-pages { justify-content: center; }
+  .gf-bar { flex-direction: column; align-items: stretch; gap: 12px; }
+  .gf-bar .as-wrap, .as-bar .as-wrap { flex: 1 1 100%; max-width: none; width: 100%; }
+  .gf-bar .as-wrap { order: -1; }
+  .seg { width: 100%; height: 44px; }
+  .seg button { flex: 1; justify-content: center; height: 36px; }
+  .card-head > .btn, .card-head > .head-actions, .head-actions .btn, .page-head .btn { width: 100%; justify-content: center; }
+  .card-head { align-items: stretch; }
+  .table-wrap > .table:not(.rcards) { min-width: 600px; }
+}

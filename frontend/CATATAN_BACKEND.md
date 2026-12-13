@@ -88,3 +88,9 @@ Kode: `assets/js/admin-search.js` (komponen), dipakai oleh `listtools.js` (opsi 
 - Case-insensitive, tidak peka aksen; beberapa kata = semua kata harus ada; kata pendek (<= 2 huruf, mis. `AB`) dicocokkan di awal kata. Singkatan `DosPem`, `Kajur`, `Wadir`, dll. ada di `AdminSearch.ALIAS`.
 - Monitoring Reservasi dan Log Aktivitas: filter status/gedung/jenis/tanggal tetap dikirim ke server, seluruh halaman hasilnya dimuat sekali (maks. 2000 baris), lalu kata kunci disaring di klien tanpa panggilan ke server. Bila data server lebih banyak dari yang termuat, muncul catatan di bawah tabel.
 - Tidak ada perubahan endpoint backend.
+
+## Responsif & toolbar filter
+
+- Breakpoint: Desktop >= 1024 (sidebar & topbar melayang), Tablet 768-1023 (sidebar ramping 216px; toolbar: kolom cari satu baris penuh + filter grid 3 kolom), Mobile <= 767 (sidebar jadi drawer dengan hamburger + overlay; kontrol vertikal selebar penuh, tinggi 44px).
+- Semua input/select/tombol filter/kolom cari/pill status tingginya 40px di desktop & tablet (aturan di akhir `main.css` dan CSS di `listtools.js`).
+- Titik drawer dipindah dari 900px ke 767px (`main.css` dan `responsive.js`), berlaku untuk semua dashboard.

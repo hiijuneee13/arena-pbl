@@ -27,12 +27,13 @@
   const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const CSS = `
-  .lt-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin:0 0 14px; }
-  .lt-field { display:flex; flex-direction:column; gap:4px; min-width:130px; }
-  .lt-field.lt-grow { flex:1 1 220px; }
-  .lt-field label { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#64748B; }
-  .lt-field .input, .lt-field .select { height:40px; padding:0 12px; font-size:13px; border-radius:12px; }
-  .lt-reset { height:40px; }
+  .lt-bar { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin:0 0 14px; }
+  .lt-field { display:flex; flex-direction:column; gap:4px; flex:0 1 160px; min-width:140px; }
+  .lt-field.lt-grow { flex:1 1 240px; min-width:240px; }
+  .lt-field label { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#64748B; line-height:1.2; }
+  .lt-field .input, .lt-field .select { height:40px; box-sizing:border-box; padding:0 12px; font-size:13px; border-radius:12px; }
+  .lt-field .as-wrap { flex:0 0 auto; width:100%; max-width:none; }
+  .lt-reset { height:40px; flex:0 0 auto; }
   .lt-pager { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin:14px 0 4px; font-size:13px; color:#64748B; }
   .lt-pages { display:flex; gap:6px; flex-wrap:wrap; }
   .lt-pages button { min-width:36px; height:36px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; color:#0F172A; font-weight:600; cursor:pointer; }

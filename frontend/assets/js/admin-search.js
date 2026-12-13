@@ -74,7 +74,7 @@
 
   /* ---------- CSS ---------- */
   const CSS = `
-  .as-wrap { display:flex; flex-direction:column; gap:4px; min-width:0; flex:1 1 280px; max-width:440px; }
+  .as-wrap { display:flex; flex-direction:column; min-width:0; flex:1 1 280px; max-width:440px; }
   .as-field { position:relative; display:flex; align-items:center; width:100%; }
   .as-ico { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:#64748B; pointer-events:none; display:flex; }
   .as-input { width:100%; height:40px; padding:0 40px 0 38px; font:500 13px var(--font-body, inherit); color:var(--text-pure, #020617); background:#FFFFFF; border:1px solid #CBD5E1; border-radius:12px; outline:none; transition:border-color .15s, box-shadow .15s; -webkit-appearance:none; appearance:none; }
@@ -86,8 +86,10 @@
   .as-clear:hover { background:#CBD5E1; color:#0F172A; }
   .as-clear:focus-visible { outline:2px solid var(--accent, #2563EB); outline-offset:1px; }
   .as-clear[hidden] { display:none; }
-  .as-meta { font-size:11.5px; color:#64748B; min-height:0; }
-  .as-meta:empty { display:none; }
+  .as-count { position:absolute; right:40px; top:50%; transform:translateY(-50%); font-size:11.5px; font-weight:600; color:#64748B; pointer-events:none; white-space:nowrap; }
+  .as-count:empty { display:none; }
+  .as-field.has-count .as-input { padding-right:112px; }
+  .as-meta { font-size:11.5px; color:#64748B; }
   .as-empty { text-align:center; color:#94A3B8; padding:22px 12px; font-size:13px; line-height:1.6; }
   .as-empty b { display:block; color:#64748B; font-weight:600; }
   .as-empty small { display:block; }
@@ -98,7 +100,9 @@
   @media (max-width: 600px) {
     .as-wrap { flex:1 1 100%; max-width:none; }
     .as-input { font-size:16px; }
-  }`;
+  }
+  .gf-bar { align-items:center; gap:12px; }
+  .as-bar { gap:12px; }`;
 
   function pasangCss() {
     if (document.getElementById('admin-search-css')) { return; }
@@ -123,12 +127,14 @@
       <div class="as-field">
         <span class="as-ico">${IKON}</span>
         <input type="search" class="as-input" placeholder="${E(cfg.placeholder || 'Cari...')}" aria-label="${E(cfg.placeholder || 'Cari')}" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <span class="as-count" aria-live="polite"></span>
         <button type="button" class="as-clear" aria-label="Hapus pencarian" title="Hapus pencarian" hidden>&times;</button>
-      </div>
-      <div class="as-meta" aria-live="polite"></div>`;
+      </div>`;
     const input = wrap.querySelector('.as-input');
     const btn = wrap.querySelector('.as-clear');
-    const meta = wrap.querySelector('.as-meta');
+    const fld = wrap.querySelector('.as-field');
+    const meta = wrap.querySelector('.as-count');
+    const setMeta = (t, judul) => { meta.textContent = t || ''; meta.title = judul || ''; fld.classList.toggle('has-count', !!t); };
 
     let timer = null;
     let sedangKomposisi = false;
@@ -140,7 +146,7 @@
       const q = nilai();
       if (q === terakhir) { return; }
       terakhir = q;
-      if (!q) { meta.textContent = ''; }
+      if (!q) { setMeta(''); }
       if (cfg.onChange) { cfg.onChange(q, api); }
     };
 
@@ -164,13 +170,13 @@
         input.value = q || '';
         sinkron();
         clearTimeout(timer);
-        if (silent) { terakhir = nilai(); if (!terakhir) { meta.textContent = ''; } return; }
+        if (silent) { terakhir = nilai(); if (!terakhir) { setMeta(''); } return; }
         kabari();
       },
       clear(silent) { api.setValue('', silent); },
       focus() { input.focus(); },
       setCount(tampil, total) {
-        meta.textContent = nilai() ? `${tampil} dari ${total} data cocok` : '';
+        setMeta(nilai() ? `${tampil} dari ${total}` : '', `${tampil} dari ${total} data cocok`);
       }
     };
     daftar[id] = api;

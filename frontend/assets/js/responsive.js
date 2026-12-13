@@ -4,7 +4,7 @@
    Hanya aktif di layar <=1024px (desktop tidak disentuh). */
 (function () {
   'use strict';
-  var mqDrawer = window.matchMedia('(max-width: 900px)');
+  var mqDrawer = window.matchMedia('(max-width: 767px)');
   var mqTable = window.matchMedia('(max-width: 1024px)');
 
   /* ---------- Drawer ---------- */
