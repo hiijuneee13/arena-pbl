@@ -41,10 +41,6 @@
   /* ---- State wizard ---- */
   const STEPS = ['Unduh Surat Peminjaman', 'Data Kegiatan', 'Gedung & Jadwal', 'Upload Proposal', 'Konfirmasi'];
   const form = { gedung: null, lantai: null, ruangan: [], fasilitas: [], file: null };
-<<<<<<< HEAD
-=======
-  // lantai: null = belum dipilih | UTUH = "Seluruh Lantai" (gedung utuh) | 'Lantai N'; ruangan kosong + lantai UTUH = Gedung Utuh
->>>>>>> be0f5d99977c50010095fae886ab69b39d5067ab
   let step = 1, gedungList = [], sending = false;
   let activeRevisiId = null;
 
@@ -316,7 +312,6 @@
       return;
     }
 
-<<<<<<< HEAD
     ddGedung = dropdownCari({
       id: 'dd-tempat-input',
       placeholder: 'Cari nama atau kode gedung...',
@@ -324,13 +319,6 @@
       onSelect: (id) => pilihGedung(gedungList.find((g) => g.id_gedung === id) || null)
     });
     boxGedung.appendChild(ddGedung.el);
-=======
-    boxGedung.appendChild(UI.dropdown({
-      label: 'Pilih gedung',
-      items: gedungList.map(labelGedung),
-      onSelect: (v) => pilihGedung(gedungList.find((g) => labelGedung(g) === v) || null)
-    }));
->>>>>>> be0f5d99977c50010095fae886ab69b39d5067ab
     pilihGedung(null);
   }
 
@@ -416,19 +404,11 @@
       return;
     }
 
-<<<<<<< HEAD
     const rList = lapangan ? (g.ruangan || []) : (g.ruangan || []).filter((r) => (r.lantai || '-') === lantai);
     const dataFas = lapangan ? { per_lantai: {}, umum: [] } : await muatFasilitas(g);
     if (form.gedung !== g || form.lantai !== lantai) return;
     const fList = lapangan ? [] : fasilitasLantai(dataFas, lantai);
     const rTerpilih = new Set(lapangan ? rList.map((r) => String(r.id_ruangan)) : []), fTerpilih = new Set();
-=======
-    const rList = (g.ruangan || []).filter((r) => (r.lantai || '-') === lantai);
-    const dataFas = await muatFasilitas(g);
-    if (form.gedung !== g || form.lantai !== lantai) return;     // pilihan berubah selagi menunggu data
-    const fList = fasilitasLantai(dataFas, lantai);
-    const rTerpilih = new Set(), fTerpilih = new Set();
->>>>>>> be0f5d99977c50010095fae886ab69b39d5067ab
 
     const opsi = (atribut, judul, meta, sub) => `<li class="pilih-row"><label class="dd-opt"><input type="checkbox" ${atribut}>`
       + `<span class="dd-txt"><b>${esc(judul)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`
