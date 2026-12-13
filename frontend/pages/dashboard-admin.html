@@ -1,12 +1,14 @@
 <!doctype html>
 <html lang="id">
 <head>
+  <script src="../assets/js/theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin Tata Usaha - ARENA</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/variables.css">
 <link rel="stylesheet" href="../assets/css/pages/main.css">
+  <link rel="stylesheet" href="../assets/css/dark.css">
 <style>
   body { background: #F8FAFC; color: #0F172A; }
   .view { display: none; }
@@ -76,7 +78,7 @@
 
     <div class="sidebar-foot">
       <button id="btn-logout" type="button" class="logout">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M14 21V3L4 5.5v13L14 21z"/><circle cx="11" cy="12" r=".8" fill="currentColor"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         Keluar
       </button>
     </div>
@@ -89,16 +91,6 @@
       <div class="page-head-text">
         <h1 class="page-title" id="page-title">Dashboard Administrator</h1>
         <div class="page-sub">Masuk sebagai Staff TU/Admin &middot; Tata Usaha &amp; Pengelolaan Fasilitas Kampus Polinema</div>
-      </div>
-
-      <div class="profile" id="profile" style="cursor:pointer;" title="Klik untuk Buka Pengaturan Akun">
-        <span class="avatar" id="header-avatar" aria-hidden="true">
-          <svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="15" r="6" fill="none" stroke="#2563EB" stroke-width="2.5"/><path d="M8 33c1.5-6.5 6.5-10 12-10s10.5 3.5 12 10" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/></svg>
-        </span>
-        <div class="profile-text">
-          <div class="profile-name" id="profile-name">Admin TU</div>
-          <button id="btn-edit-profile" type="button" class="profile-edit">Profil &amp; Akun</button>
-        </div>
       </div>
     </div>
 
@@ -256,21 +248,9 @@
    ===================================================================== */
 const SESI = Auth.requireRole(['AdminTU']);
 if (SESI) {
-  document.getElementById('profile-name').textContent = SESI.nama_profil || SESI.nama;
   document.getElementById('btn-logout').addEventListener('click', () => { Auth.logout(); window.location.href = '../login.html'; });
 
-  const adminPhoto = Auth.getPhoto ? Auth.getPhoto(SESI.email) : null;
-  if (adminPhoto) {
-    document.getElementById('header-avatar').innerHTML = `<img src="${adminPhoto}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`;
-  }
-
-  const btnEditProfile = document.getElementById('btn-edit-profile');
-  const profileArea = document.getElementById('profile');
-  if (window.Shell && Shell.profileEditor) {
-    const pEditor = Shell.profileEditor(SESI, btnEditProfile);
-    if (btnEditProfile) btnEditProfile.onclick = (e) => { e.stopPropagation(); pEditor.open(); };
-    if (profileArea) profileArea.onclick = (e) => { e.stopPropagation(); pEditor.open(); };
-  }
+  if (window.Shell && Shell.mountTopbar) Shell.mountTopbar(SESI, { roleLabel: 'Admin TU' });
 }
 
 const $ = (s, r = document) => r.querySelector(s);

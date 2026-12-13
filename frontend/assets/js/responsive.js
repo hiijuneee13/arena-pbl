@@ -24,7 +24,7 @@
     } else if (lastFocus && lastFocus.focus) { burger.focus({ preventScroll: true }); }
   }
   function syncAvatar() {
-    var src = document.querySelector('.page-head .profile .avatar');
+    var src = document.querySelector('.tb-profile .avatar');
     if (src && avatarBtn) avatarBtn.innerHTML = src.innerHTML;
   }
   function buildDrawer() {
@@ -52,7 +52,7 @@
     overlay.addEventListener('click', function () { setOpen(false); });
     sb.addEventListener('click', function (e) { if (e.target.closest('.menu-item, .help, .logout')) setOpen(false); });
     avatarBtn.addEventListener('click', function () {
-      var p = document.querySelector('.page-head .profile'); if (p) p.click();
+      document.dispatchEvent(new CustomEvent('arena:open-profile'));
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen()) setOpen(false); });
     var onMq = function () { if (!mqDrawer.matches && isOpen()) setOpen(false); };
@@ -60,7 +60,7 @@
     window.addEventListener('resize', onMq);
 
     syncAvatar();
-    var src = document.querySelector('.page-head .profile .avatar');
+    var src = document.querySelector('.tb-profile .avatar');
     if (src) new MutationObserver(syncAvatar).observe(src, { childList: true, subtree: true, attributes: true });
     return true;
   }

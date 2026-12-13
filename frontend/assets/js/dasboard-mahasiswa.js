@@ -44,21 +44,25 @@
   let step = 1, gedungList = [], sending = false;
   let activeRevisiId = null;
 
-  /* Render Stepper */
-  const stepperEl = $('stepper');
-  stepperEl.innerHTML = STEPS.map((s, i) =>
-    `<div class="step" data-i="${i + 1}"><div class="circle">${i + 1}</div><span>${s}</span></div>` +
-    (i < STEPS.length - 1 ? '<div class="step-line"></div>' : '')).join('');
+  /* Stepper 1-5: tersembunyi di Langkah 1, tampil di Langkah 2-5; status active/done/garis ikut langkah aktif */
+  function updateStepper(n) {
+    const bar = $('stepper');
+    if (!bar) return;
+    if (n === 1) { bar.hidden = true; return; }
+    bar.hidden = false;
+    bar.querySelectorAll('.step').forEach((el) => {
+      const i = +el.dataset.goto;
+      el.classList.toggle('active', i === n);
+      el.classList.toggle('done', i < n);
+      if (i === n) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
+    });
+    bar.querySelectorAll('.step-line').forEach((el, idx) => el.classList.toggle('filled', idx + 1 < n));
+  }
 
   function go(n) {
     step = n;
-    stepperEl.querySelectorAll('.step').forEach((el) => {
-      const i = +el.dataset.i;
-      el.classList.toggle('done', i < n);
-      el.classList.toggle('active', i === n);
-    });
-    stepperEl.querySelectorAll('.step-line').forEach((ln, i) => ln.classList.toggle('filled', i + 1 < n));
     document.querySelectorAll('.step-panel').forEach((p) => p.classList.toggle('active', +p.dataset.step === n));
+    updateStepper(n);
     $('btn-back').style.visibility = n === 1 ? 'hidden' : 'visible';
     $('btn-next').textContent = n === 5 ? 'Kirim Pengajuan >' : 'Lanjut >';
 
@@ -149,6 +153,16 @@
 
   /* ---- Pilihan Bertingkat: Gedung -> Lantai -> Ruangan & Fasilitas ---- */
   const UTUH = 'Seluruh Lantai (Gedung Utuh)';
+  const LAPANGAN = '__lapangan__';
+  const POLA_LAPANGAN = /^\s*lapangan\b|\b(futsal|voli|volley|mini\s*soccer|upacara)\b/i;
+  const adalahLapangan = (g) => {
+    const tipe = normal([g.tipe, g.tipe_gedung, g.jenis, g.jenis_gedung, g.kategori].filter(Boolean).join(' '));
+    if (tipe) return tipe.includes('lapangan');
+    const adaLantai = (g.ruangan || []).some((r) => r.lantai && r.lantai !== '-');
+    return POLA_LAPANGAN.test(g.nama_gedung || '') && !adaLantai;
+  };
+  const ruanganGedung = () => (form.gedung && form.gedung.ruangan) || [];
+  const tanpaRuangan = () => form.lantai === UTUH || (form.lantai === LAPANGAN && !ruanganGedung().length);
   const labelGedung = (g) => g.nama_gedung;
   const fasilitasCache = new Map();
   const nomorLantai = (l) => (l === '-' ? '-' : String(parseInt(String(l).replace(/\D/g, ''), 10)));
@@ -161,8 +175,124 @@
   }
   const fasilitasLantai = (data, lantai) => [...((data.per_lantai || {})[nomorLantai(lantai)] || []), ...(data.umum || [])];
   let ruanganUI = null;
+  let ddGedung = null;
 
-  const tempatSiap = () => !!(form.gedung && form.lantai && (form.lantai === UTUH || form.ruangan.length));
+  const normal = (t) => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+  function dropdownCari({ id, placeholder, items, onSelect }) {
+    const el = document.createElement('div');
+    el.className = 'sdd';
+    el.innerHTML = '<input class="input sdd-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false">'
+      + '<svg class="sdd-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
+      + '<ul class="sdd-menu" role="listbox"></ul>';
+    const input = el.querySelector('input');
+    const menu = el.querySelector('ul');
+    const listId = id + '-list';
+    input.id = id;
+    input.placeholder = placeholder;
+    input.setAttribute('aria-controls', listId);
+    menu.id = listId;
+
+    const data = items.map((it) => ({ ...it, kunci: it.cari.map(normal).filter(Boolean) }));
+    let terpilih = null, tampil = [], aktif = -1;
+
+    const skor = (it, q) => {
+      const [nama, kode] = [normal(it.label), normal(it.kode)];
+      if (kode === q) return 0;
+      if (kode.startsWith(q)) return 1;
+      if (nama.startsWith(q)) return 2;
+      if (nama.split(/[\s\-_/&,.()]+/).some((w) => w.startsWith(q))) return 3;
+      if (nama.includes(q) || kode.includes(q)) return 4;
+      if (it.kunci.some((k) => k.includes(q))) return 5;
+      return -1;
+    };
+
+    function render() {
+      const q = normal(input.value);
+      const cari = q && !(terpilih && input.value === terpilih.label);
+      tampil = cari
+        ? data.map((it) => ({ it, sk: skor(it, q) })).filter((x) => x.sk >= 0).sort((a, b) => a.sk - b.sk).map((x) => x.it)
+        : data;
+      aktif = -1;
+      menu.innerHTML = tampil.length
+        ? tampil.map((it, i) => `<li role="option" id="${listId}-${i}" data-i="${i}" class="${terpilih && terpilih.value === it.value ? 'sel' : ''}">`
+          + `<span class="sdd-nama">${esc(it.label)}</span>${it.kode ? `<span class="sdd-kode">${esc(it.kode)}</span>` : ''}</li>`).join('')
+        : '<li class="sdd-kosong" role="presentation">Gedung tidak ditemukan</li>';
+      input.removeAttribute('aria-activedescendant');
+      const sel = menu.querySelector('li.sel');
+      if (sel && !cari) menu.scrollTop = sel.offsetTop - menu.clientHeight / 2 + sel.offsetHeight / 2;
+      else menu.scrollTop = 0;
+    }
+
+    function buka() {
+      if (el.classList.contains('open')) return;
+      document.querySelectorAll('.sdd.open').forEach((d) => d !== el && d.dispatchEvent(new Event('sdd-tutup')));
+      render();
+      const r = el.getBoundingClientRect();
+      const bawah = window.innerHeight - r.bottom, atas = r.top;
+      el.classList.toggle('up', bawah < 260 && atas > bawah);
+      el.classList.add('open');
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    function tutup() {
+      el.classList.remove('open');
+      input.setAttribute('aria-expanded', 'false');
+      input.value = terpilih ? terpilih.label : '';
+    }
+
+    function setAktif(i) {
+      const li = menu.querySelectorAll('li[role="option"]');
+      if (!li.length) return;
+      aktif = (i + li.length) % li.length;
+      li.forEach((x, n) => x.classList.toggle('hover', n === aktif));
+      li[aktif].scrollIntoView({ block: 'nearest' });
+      input.setAttribute('aria-activedescendant', li[aktif].id);
+    }
+
+    function pilih(it, diam) {
+      terpilih = it;
+      input.value = it ? it.label : '';
+      el.classList.remove('open');
+      input.setAttribute('aria-expanded', 'false');
+      if (!diam && it) onSelect(it.value);
+    }
+
+    input.addEventListener('focus', () => { input.select(); buka(); });
+    input.addEventListener('click', buka);
+    input.addEventListener('input', () => { if (!el.classList.contains('open')) buka(); render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); buka(); setAktif(aktif + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); buka(); setAktif(aktif - 1); }
+      else if (e.key === 'Enter' && el.classList.contains('open')) {
+        e.preventDefault();
+        const dicari = normal(input.value) && !(terpilih && input.value === terpilih.label);
+        const idx = aktif >= 0 ? aktif : (dicari ? 0 : -1);
+        if (tampil[idx]) pilih(tampil[idx]);
+      }
+      else if (e.key === 'Escape' || e.key === 'Tab') { tutup(); }
+    });
+    menu.addEventListener('mousedown', (e) => e.preventDefault());
+    menu.addEventListener('click', (e) => {
+      const li = e.target.closest('li[data-i]');
+      if (li) { pilih(tampil[+li.dataset.i]); input.blur(); }
+    });
+    el.querySelector('.sdd-caret').addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      if (el.classList.contains('open')) { tutup(); input.blur(); } else input.focus();
+    });
+    el.addEventListener('sdd-tutup', tutup);
+    document.addEventListener('mousedown', (e) => { if (!el.contains(e.target) && el.classList.contains('open')) tutup(); });
+    document.addEventListener('touchstart', (e) => { if (!el.contains(e.target) && el.classList.contains('open')) tutup(); }, { passive: true });
+
+    return {
+      el,
+      set(value) { pilih(data.find((it) => it.value === value) || null, true); },
+      reset() { pilih(null, true); }
+    };
+  }
+
+  const tempatSiap = () => !!(form.gedung && form.lantai && (tanpaRuangan() || form.ruangan.length));
 
   function dropdownMati(teks) {
     const el = document.createElement('div');
@@ -182,11 +312,13 @@
       return;
     }
 
-    boxGedung.appendChild(UI.dropdown({
-      label: 'Pilih gedung',
-      items: gedungList.map(labelGedung),
-      onSelect: (v) => pilihGedung(gedungList.find((g) => labelGedung(g) === v) || null)
-    }));
+    ddGedung = dropdownCari({
+      id: 'dd-tempat-input',
+      placeholder: 'Cari nama atau kode gedung...',
+      items: gedungList.map((g) => ({ value: g.id_gedung, label: labelGedung(g), kode: g.kode_gedung || '', cari: [g.nama_gedung, g.kode_gedung, g.lokasi] })),
+      onSelect: (id) => pilihGedung(gedungList.find((g) => g.id_gedung === id) || null)
+    });
+    boxGedung.appendChild(ddGedung.el);
     pilihGedung(null);
   }
 
@@ -197,8 +329,7 @@
       UI.toast('Gedung tidak ditemukan dalam daftar gedung aktif.', 'bad');
       return;
     }
-    const btnDd = $('dd-tempat').querySelector('.dropdown-btn, button');
-    if (btnDd) btnDd.textContent = labelGedung(g);
+    if (ddGedung) ddGedung.set(g.id_gedung);
 
     pilihGedung(g);
     UI.toast(`Lokasi dipilih: ${g.nama_gedung}`, 'ok');
@@ -211,12 +342,19 @@
     if (typeof PetaReservasi !== 'undefined') {
       PetaReservasi.sorotGedung(g ? Number(g.id_gedung) : null);
     }
-    if (g) muatFasilitas(g);
+    const lapangan = !!g && adalahLapangan(g);
+    if (g && !lapangan) muatFasilitas(g);
     $('info-gedung').textContent = g
       ? `${g.lokasi} • Jam Operasional: ${g.jam_operasional} ${g.wajib_proposal ? '• Proposal Wajib' : '• Proposal Opsional'}`
       : '';
     const boxLantai = $('dd-lantai');
     boxLantai.innerHTML = '';
+    if (lapangan) {
+      boxLantai.appendChild(dropdownMati('Tidak berlaku untuk lapangan'));
+      $('info-lantai').textContent = 'Lapangan tidak memiliki lantai; area lapangan dipilih otomatis.';
+      pilihLantai(g, LAPANGAN, []);
+      return;
+    }
     if (!g) {
       boxLantai.appendChild(dropdownMati('Pilih gedung terlebih dahulu'));
       $('info-lantai').textContent = '';
@@ -251,6 +389,14 @@
     $('chip-terpilih').innerHTML = '';
     const box = $('dd-ruangan');
 
+    const lapangan = lantai === LAPANGAN;
+    if (lapangan && !(g.ruangan || []).length) {
+      box.innerHTML = '<div class="pilih-panel pilih-utuh"><b>Area Lapangan</b><span>Seluruh area lapangan ini otomatis dipinjam.</span></div>';
+      $('info-ruangan').textContent = 'Area lapangan terpilih otomatis.';
+      refreshHint();
+      return;
+    }
+
     if (lantai === UTUH) {
       box.innerHTML = '<div class="pilih-panel pilih-utuh"><b>Gedung Utuh</b><span>Seluruh lantai, ruangan, dan fasilitas gedung ini (termasuk toilet) ikut dipinjam.</span></div>';
       $('info-ruangan').textContent = 'Menyewa keseluruhan gedung untuk acara besar.';
@@ -258,11 +404,11 @@
       return;
     }
 
-    const rList = (g.ruangan || []).filter((r) => (r.lantai || '-') === lantai);
-    const dataFas = await muatFasilitas(g);
+    const rList = lapangan ? (g.ruangan || []) : (g.ruangan || []).filter((r) => (r.lantai || '-') === lantai);
+    const dataFas = lapangan ? { per_lantai: {}, umum: [] } : await muatFasilitas(g);
     if (form.gedung !== g || form.lantai !== lantai) return;
-    const fList = fasilitasLantai(dataFas, lantai);
-    const rTerpilih = new Set(), fTerpilih = new Set();
+    const fList = lapangan ? [] : fasilitasLantai(dataFas, lantai);
+    const rTerpilih = new Set(lapangan ? rList.map((r) => String(r.id_ruangan)) : []), fTerpilih = new Set();
 
     const opsi = (atribut, judul, meta, sub) => `<li class="pilih-row"><label class="dd-opt"><input type="checkbox" ${atribut}>`
       + `<span class="dd-txt"><b>${esc(judul)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`
@@ -273,11 +419,11 @@
     const el = document.createElement('div');
     el.className = 'pilih-panel dd-multi';
     el.innerHTML = '<ul class="pilih-list">'
-      + opsi('data-all', 'Seluruh Ruangan & Fasilitas di Lantai Ini', '', 'Pilih semua ruangan dan fasilitas (termasuk toilet) sekaligus')
-      + '<li class="pilih-grup">Ruangan</li>'
+      + (lapangan ? '' : opsi('data-all', 'Seluruh Ruangan & Fasilitas di Lantai Ini', '', 'Pilih semua ruangan dan fasilitas (termasuk toilet) sekaligus'))
+      + `<li class="pilih-grup">${lapangan ? 'Area Lapangan' : 'Ruangan'}</li>`
       + (rList.length ? rList.map((r) => opsi(`data-room value="${esc(r.id_ruangan)}"`, r.kode_ruangan, subRuangan(r))).join('') : '<li class="pilih-kosong">Belum ada ruangan terdaftar di lantai ini.</li>')
-      + '<li class="pilih-grup">Fasilitas Tambahan</li>'
-      + (fList.length ? fList.map((f) => opsi(`data-fas value="${esc(f.id)}"${f.terikat_lokasi ? ' data-terikat="1"' : ''}`, f.nama, f.jenis === 'toilet' ? 'Toilet lantai ini' : '')).join('') : '<li class="pilih-kosong">Belum ada fasilitas terdaftar.</li>')
+      + (lapangan ? '' : '<li class="pilih-grup">Fasilitas Tambahan</li>'
+      + (fList.length ? fList.map((f) => opsi(`data-fas value="${esc(f.id)}"${f.terikat_lokasi ? ' data-terikat="1"' : ''}`, f.nama, f.jenis === 'toilet' ? 'Toilet lantai ini' : '')).join('') : '<li class="pilih-kosong">Belum ada fasilitas terdaftar.</li>'))
       + '</ul>';
     const menu = el.querySelector('.pilih-list');
     const cbAll = menu.querySelector('input[data-all]');
@@ -290,14 +436,18 @@
       cbRuang.forEach((c) => { c.checked = rTerpilih.has(c.value); c.closest('li').classList.toggle('sel', c.checked); });
       cbFas.forEach((c) => { c.checked = fTerpilih.has(c.value); c.closest('li').classList.toggle('sel', c.checked); });
       const semua = rList.length > 0 && rTerpilih.size === rList.length && fTerpilih.size === fList.length;
-      cbAll.checked = semua;
-      cbAll.closest('li').classList.toggle('sel', semua);
+      if (cbAll) {
+        cbAll.checked = semua;
+        cbAll.closest('li').classList.toggle('sel', semua);
+      }
       $('chip-terpilih').innerHTML = [...form.ruangan.map((r) => r.kode_ruangan), ...form.fasilitas.map((f) => f.nama)]
         .map((n) => `<span class="chip">${esc(n)}</span>`).join('');
       const kapasitas = form.ruangan.reduce((n, r) => n + (Number(r.kapasitas) || 0), 0);
-      $('info-ruangan').textContent = (form.ruangan.length || form.fasilitas.length)
-        ? `${form.ruangan.length} ruangan, ${form.fasilitas.length} fasilitas dipilih${kapasitas ? ` • Total kapasitas ${kapasitas}` : ''}`
-        : 'Pilih minimal satu ruangan.';
+      $('info-ruangan').textContent = lapangan
+        ? (form.ruangan.length ? `${form.ruangan.length} area lapangan dipilih otomatis${kapasitas ? ` • Total kapasitas ${kapasitas}` : ''}` : 'Pilih minimal satu area lapangan.')
+        : (form.ruangan.length || form.fasilitas.length)
+          ? `${form.ruangan.length} ruangan, ${form.fasilitas.length} fasilitas dipilih${kapasitas ? ` • Total kapasitas ${kapasitas}` : ''}`
+          : 'Pilih minimal satu ruangan.';
       if (!tanpaHint) refreshHint();
     }
 
@@ -334,7 +484,7 @@
   }
 
   /* ---- Tampilan lokasi terstruktur ---- */
-  const labelLantai = (l) => (!l ? '-' : l === '-' ? 'Area Umum' : l);
+  const labelLantai = (l) => (!l ? '-' : l === LAPANGAN ? 'Tidak berlaku (lapangan)' : l === '-' ? 'Area Umum' : l);
   const tagLokasi = (t, kelas) => `<span class="tag${kelas ? ' ' + kelas : ''}">${esc(t)}</span>`;
   const isiRuanganFasilitas = (l) => (l.utuh
     ? tagLokasi('Seluruh ruangan & fasilitas gedung (termasuk toilet)', 'tag-utuh')
@@ -373,7 +523,7 @@
   }
 
   /* Pengecekan Ketersediaan & Bentrok */
-  const tempatPilihan = () => `${form.gedung.nama_gedung}, ${form.lantai === UTUH ? 'Seluruh Lantai' : labelLantai(form.lantai)}`;
+  const tempatPilihan = () => (form.lantai === LAPANGAN ? form.gedung.nama_gedung : `${form.gedung.nama_gedung}, ${form.lantai === UTUH ? 'Seluruh Lantai' : labelLantai(form.lantai)}`);
   const rincianBentrok = (daftar) => daftar.map((b) => {
     const waktu = `${UI.fmtTgl(b.tgl_acara)}, ${UI.fmtRentang(b.jam_mulai, b.jam_selesai)}`;
     if (form.ruangan.length) return `${tempatPilihan()}: ${(b.ruangan_bentrok || []).join(', ')} sudah terisi oleh "${b.nama_acara}" (${waktu})`;
@@ -390,7 +540,7 @@
   const pesanBentrok = (d) => [rincianBentrok(d.bentrok || []), rincianBentrokFasilitas(d.bentrok_fasilitas)].filter(Boolean).join('; ');
 
   const fasilitasCek = () => {
-    if (!form.gedung || !form.lantai || form.lantai === UTUH) return [];
+    if (!form.gedung || !form.lantai || form.lantai === UTUH || form.lantai === LAPANGAN) return [];
     const data = fasilitasCache.get(form.gedung.id_gedung);
     const toilet = data ? fasilitasLantai(data, form.lantai).filter((f) => f.terikat_lokasi).map((f) => f.id) : [];
     return [...new Set([...toilet, ...form.fasilitas.map((f) => f.id)])];
@@ -467,7 +617,8 @@
     if (n === 3) {
       if (!form.gedung) return 'Pilih gedung terlebih dahulu.';
       if (!form.lantai) return 'Pilih lantai terlebih dahulu.';
-      if (form.lantai !== UTUH && !form.ruangan.length) return 'Pilih minimal satu ruangan pada lantai ini (fasilitas tidak bisa dipinjam tanpa ruangan).';
+      if (form.lantai === LAPANGAN && !tanpaRuangan() && !form.ruangan.length) return 'Pilih minimal satu area lapangan.';
+      if (form.lantai !== UTUH && form.lantai !== LAPANGAN && !form.ruangan.length) return 'Pilih minimal satu ruangan pada lantai ini (fasilitas tidak bisa dipinjam tanpa ruangan).';
       if (!val('f-tgl-mulai') || !val('f-tgl-selesai')) return 'Tentukan tanggal mulai dan selesai kegiatan.';
       if (val('f-tgl-selesai') < val('f-tgl-mulai')) return 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
       if (!val('f-mulai') || !val('f-selesai')) return 'Lengkapi jam mulai dan jam selesai.';
@@ -491,14 +642,45 @@
   }
 
   /* Navigasi Stepper */
+  let berpindah = false;
+
+  async function keLangkah(target) {
+    if (berpindah || sending || target === step) return;
+    if (target < step) { go(target); return; }
+    berpindah = true;
+    try {
+      for (let s = step; s < target; s++) {
+        const err = await validate(s);
+        if (err) {
+          if (s !== step) go(s);
+          UI.toast(err, 'bad');
+          shake();
+          return;
+        }
+      }
+      go(target);
+    } finally {
+      berpindah = false;
+    }
+  }
+
   $('btn-next').onclick = async () => {
-    if (sending) return;
-    const err = await validate(step);
-    if (err) { UI.toast(err, 'bad'); shake(); return; }
-    if (step === 5) return submit();
-    go(step + 1);
+    if (sending || berpindah) return;
+    if (step === 5) {
+      const err = await validate(step);
+      if (err) { UI.toast(err, 'bad'); shake(); return; }
+      return submit();
+    }
+    keLangkah(step + 1);
   };
-  $('btn-back').onclick = () => go(step - 1);
+  $('btn-back').onclick = () => { if (!berpindah) go(step - 1); };
+  /* Klik / Enter / Spasi pada angka stepper -> pindah langkah (validasi tetap berjalan lewat keLangkah) */
+  document.querySelectorAll('#stepper .step').forEach((el) => {
+    el.addEventListener('click', () => keLangkah(+el.dataset.goto));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); keLangkah(+el.dataset.goto); }
+    });
+  });
   function shake() { const c = $('wizard'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
 
   /* Langkah 1: Unduh Surat Peminjaman */
@@ -542,6 +724,10 @@
       : form.ruangan.map((r) => ({ gedung: form.gedung.nama_gedung, lantai: form.lantai, ruangan: r.kode_ruangan })),
     form.fasilitas.map((f) => f.nama));
 
+  const lokasiLapanganHtml = () => `<dl class="lokasi"><div><dt>Gedung</dt><dd>${esc(form.gedung.nama_gedung)}</dd></div>`
+    + `<div><dt>Lantai</dt><dd>${esc(labelLantai(LAPANGAN))}</dd></div>`
+    + `<div><dt>Area Lapangan</dt><dd class="tags">${form.ruangan.length ? form.ruangan.map((r) => tagLokasi(r.nama_ruangan || r.kode_ruangan)).join('') : tagLokasi('Seluruh area lapangan', 'tag-utuh')}</dd></div></dl>`;
+
   /* Langkah 5: Ringkasan */
   function renderConfirm() {
     const tglText = val('f-tgl-mulai') === val('f-tgl-selesai')
@@ -554,7 +740,7 @@
         <div class="cf-row"><dt>Nama Kegiatan</dt><dd>${esc(val('f-nama'))}</dd></div>
         <div class="cf-row"><dt>Penanggung Jawab</dt><dd>${esc(val('f-pj-nama'))} (NIM ${esc(val('f-pj-nim'))}) &bull; ${esc(val('f-pj-kontak'))}</dd></div>
         <div class="cf-row"><dt>Organisasi</dt><dd>${esc(val('f-org'))}</dd></div>
-        <div class="cf-row"><dt>Lokasi Dipinjam</dt><dd class="cf-lokasi">${lokasiHtml(lokasiForm())}</dd></div>
+        <div class="cf-row"><dt>Lokasi Dipinjam</dt><dd class="cf-lokasi">${form.lantai === LAPANGAN ? lokasiLapanganHtml() : lokasiHtml(lokasiForm())}</dd></div>
         <div class="cf-row"><dt>Waktu Pelaksanaan</dt><dd>${esc(tglText)}, Pukul ${esc(val('f-mulai'))} - ${esc(val('f-selesai'))} WIB</dd></div>
         <div class="cf-row"><dt>Berkas Proposal</dt><dd>${form.file ? esc(form.file.name) : '<i style="color:#64748B;">Tidak ada berkas (Opsional)</i>'}</dd></div>
       </dl>
@@ -572,7 +758,7 @@
     const res = await API.buatReservasi({
       nama_acara: val('f-nama'),
       deskripsi: val('f-deskripsi'),
-      fasilitas_id: form.lantai === UTUH ? [] : form.fasilitas.map((f) => f.id),
+      fasilitas_id: form.lantai === UTUH || form.lantai === LAPANGAN ? [] : form.fasilitas.map((f) => f.id),
       penanggung_jawab_nama: val('f-pj-nama'),
       penanggung_jawab_nim: val('f-pj-nim'),
       penanggung_jawab_kontak: val('f-pj-kontak'),
@@ -718,14 +904,9 @@
         $('cat-list').innerHTML = daftar.map((k) => {
           const dari = NAMA_APPROVER[k.tahap_approval] || k.tahap_approval;
           const revisi = k.status === 'Revise' || k.status === 'Revision';
-          const gambar = k.gambar || k.lampiran;
-          const foto = gambar
-            ? `<div class="cat-photo"><img src="${esc(gambar)}" alt="Lampiran catatan revisi dari ${esc(dari)}"></div>`
-            : (revisi ? '<div class="cat-photo cat-photo-empty">Contoh foto di bagian mana proposal perlu direvisi</div>' : '');
           return `<div class="cat-item">
             <h3 class="cat-heading">Catatan dari ${esc(dari)}</h3>
             <div class="cat-status"><span class="badge ${k.status === 'Approve' ? 'ok' : (revisi ? 'warn' : 'bad')}">${esc(NAMA_KEPUTUSAN[k.status] || k.status)}</span></div>
-            ${foto}
             <div class="cat-note">${esc(k.catatan)}</div>
           </div>`;
         }).join('');

@@ -180,7 +180,8 @@
       document.addEventListener('pointerup', up);
     });
 
-    function open() {
+    function open(tab) {
+      if (tab) { const tb = overlay.querySelector(`.pf-tab-btn[data-tab="${tab}"]`); if (tb) tb.click(); }
       dx = 0; dy = 0; card.style.animation = ''; card.style.transform = ''; card.style.width = ''; card.style.height = '';
       overlay.classList.add('open');
       document.addEventListener('keydown', onKey);
@@ -375,6 +376,85 @@
     return 'https://wa.me/' + HELP_CONTACT.wa + '?text=' + encodeURIComponent(helpTemplates(user, cat).wa);
   }
 
+  /* Ikon Keluar: SATU sumber untuk sidebar kiri & dropdown profil (kotak + panah keluar ke kanan) */
+  const LOGOUT_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+  const MOON_ICON = '<svg class="tb-theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+  const AVATAR_DEFAULT = '<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="15" r="6" fill="none" stroke="#2563EB" stroke-width="2.5"/><path d="M8 33c1.5-6.5 6.5-10 12-10s10.5 3.5 12 10" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/></svg>';
+
+  /* Topbar ala SIAKAD: breadcrumb di kiri, menu akun (profil, ganti password, keluar) di kanan */
+  function mountTopbar(user, { roleLabel } = {}) {
+    const host = document.querySelector('.main');
+    if (!host || host.querySelector('.app-topbar')) return;
+    const esc = UI.esc;
+    const org = user.organisasi && user.organisasi.nama_organisasi;
+    const isMhs = user.role === 'Mahasiswa' && org;
+    const nama = isMhs ? org.split(' - ')[0] : (user.nama_profil || user.nama);
+    const sub = isMhs ? user.nama : (roleLabel || user.role || '');
+    const photo = global.Auth && Auth.getPhoto ? Auth.getPhoto(user.email || '') : null;
+    const avatar = photo ? `<img src="${photo}" alt="" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">` : AVATAR_DEFAULT;
+    const pageTitle = document.getElementById('page-title');
+
+    const isDark = !!(global.ArenaTheme && ArenaTheme.get() === 'dark');
+
+    const bar = document.createElement('header');
+    bar.className = 'app-topbar';
+    bar.innerHTML = `
+      <nav class="tb-crumb" aria-label="Breadcrumb"><span class="tb-crumb-root">ARENA</span><span class="tb-sep">/</span><span class="tb-crumb-page" id="crumb-page">${esc(pageTitle ? pageTitle.textContent : '')}</span></nav>
+      <div class="tb-account">
+        <button type="button" class="tb-profile" id="tb-profile" aria-haspopup="menu" aria-expanded="false" title="Menu akun">
+          <span class="avatar" aria-hidden="true">${avatar}</span>
+          <span class="tb-id"><span class="tb-name">${esc(nama)}</span><span class="tb-sub">${esc(sub)}</span></span>
+          <svg class="tb-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="tb-menu" role="menu" aria-labelledby="tb-profile">
+          <button type="button" class="tb-item" role="menuitem" data-tb="profil"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Lihat &amp; Edit Profil</button>
+          <button type="button" class="tb-item" role="menuitem" data-tb="sandi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Ganti Password</button>
+          <button type="button" class="tb-item tb-theme" role="menuitemcheckbox" data-tb="tema" aria-checked="${isDark ? 'true' : 'false'}">${MOON_ICON}<span class="tb-theme-label">Mode Gelap</span><span class="tb-switch" aria-hidden="true"></span></button>
+          <div class="tb-divider" role="separator"></div>
+          <button type="button" class="tb-item tb-logout" role="menuitem" data-tb="keluar">${LOGOUT_ICON}Keluar</button>
+        </div>
+      </div>`;
+    host.insertBefore(bar, host.firstChild);
+
+    const btn = bar.querySelector('#tb-profile');
+    const acc = bar.querySelector('.tb-account');
+    const editor = profileEditor(user, btn);
+    const setOpen = (v) => { acc.classList.toggle('open', v); btn.setAttribute('aria-expanded', v ? 'true' : 'false'); };
+
+    btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!acc.classList.contains('open')); });
+    document.addEventListener('click', (e) => { if (!acc.contains(e.target)) setOpen(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && acc.classList.contains('open')) { setOpen(false); btn.focus(); } });
+    bar.querySelector('.tb-menu').addEventListener('click', (e) => {
+      const it = e.target.closest('.tb-item');
+      if (!it) return;
+      // Mode Gelap: dropdown TIDAK ditutup agar perubahan toggle terlihat
+      if (it.dataset.tb === 'tema') {
+        if (global.ArenaTheme) ArenaTheme.toggle();
+        return;
+      }
+      setOpen(false);
+      if (it.dataset.tb === 'profil') editor.open();
+      else if (it.dataset.tb === 'sandi') editor.open('security');
+      else { Auth.logout(); window.location.href = '../login.html'; }
+    });
+    document.addEventListener('arena:open-profile', () => editor.open());
+
+    // Jaga status toggle Mode Gelap tetap sesuai tema aktif
+    const themeItem = bar.querySelector('.tb-theme');
+    const syncTheme = () => {
+      if (!themeItem || !global.ArenaTheme) return;
+      themeItem.setAttribute('aria-checked', ArenaTheme.get() === 'dark' ? 'true' : 'false');
+    };
+    document.addEventListener('arena:theme', syncTheme);
+    syncTheme();
+
+    if (pageTitle) {
+      const crumb = bar.querySelector('#crumb-page');
+      new MutationObserver(() => { crumb.textContent = pageTitle.textContent; }).observe(pageTitle, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
   function mount({ title, profile = true }) {
     const user = Auth.current();
     if (!user) {
@@ -434,7 +514,6 @@
     const org = user.organisasi && user.organisasi.nama_organisasi;
     const display = (user.role === 'Mahasiswa' && org) ? org.split(' - ')[0] : user.nama;
     const email = user.email || '';
-    const userPhoto = Auth.getPhoto ? Auth.getPhoto(email) : null;
 
     const sub = (meta.tahap
       ? `Masuk Sebagai Approver - <span class="tahap">Tahap</span> : <b>${esc(meta.label)}</b>`
@@ -448,18 +527,7 @@
       ? '<button type="button" class="help" id="btn-bantuan" title="Pusat Bantuan & Tanya Jawab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Bantuan</span></button>'
       : '';
 
-    const avatarHtml = userPhoto
-      ? `<img src="${userPhoto}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">`
-      : `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="15" r="6" fill="none" stroke="#2563EB" stroke-width="2.5"/><path d="M8 33c1.5-6.5 6.5-10 12-10s10.5 3.5 12 10" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 
-    const profileHtml = profile ? `
-        <div class="profile" id="profile-trigger" style="cursor:pointer;" title="Klik untuk Buka Pengaturan Akun">
-          <span class="avatar" aria-hidden="true">${avatarHtml}</span>
-          <div class="profile-text">
-            <div class="profile-name">${esc(display)}</div>
-            <button type="button" class="profile-edit" id="btn-edit-profile">Profil &amp; Akun</button>
-          </div>
-        </div>` : '';
 
     const bantuanSectionHtml = !isAdmin ? `
       <section class="view" data-view="bantuan" style="display:none;">
@@ -479,7 +547,7 @@
           </div>
         </div>
 
-        <h3 style="font-size:18px; font-weight:800; color:#0F172A; margin-bottom:14px;">Panduan Berdasarkan Peran Anda</h3>
+        <h3 style="font-size:18px; font-weight:800; margin-bottom:14px;">Panduan Berdasarkan Peran Anda</h3>
         <div class="bantuan-grid-roles">
           <div class="bantuan-role-card">
             <span class="bantuan-role-badge">Pengaju / Ormawa</span>
@@ -515,7 +583,7 @@
           </div>
         </div>
 
-        <h3 style="font-size:18px; font-weight:800; color:#0F172A; margin-bottom:14px;">Pertanyaan yang Sering Diajukan (FAQ)</h3>
+        <h3 style="font-size:18px; font-weight:800; margin-bottom:14px;">Pertanyaan yang Sering Diajukan (FAQ)</h3>
         <div class="bantuan-qa-list" id="qa-list-container">
           <div class="bantuan-qa-item active">
             <button type="button" class="bantuan-qa-question">
@@ -583,7 +651,7 @@
               <span class="bantuan-qa-icon">&#9660;</span>
             </button>
             <div class="bantuan-qa-answer">
-              Klik nama atau foto profil Anda di pojok kanan atas dashboard untuk membuka jendela pengaturan akun. Dari sana Anda dapat memperbarui foto profil dan mengubah kata sandi baru.
+              Klik nama atau foto profil Anda di pojok kanan atas dashboard, lalu pilih Lihat &amp; Edit Profil atau Ganti Password. Dari sana Anda dapat memperbarui foto profil dan mengubah kata sandi baru.
             </div>
           </div>
         </div>
@@ -611,14 +679,14 @@
       <aside class="sidebar">
         <div class="brand"><div class="brand-logo">A</div>ARENA</div>
         ${menu}
-        <div class="sidebar-foot">${help}<button class="logout" id="btn-logout"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M14 21V3L4 5.5v13L14 21z"/><circle cx="11" cy="12" r=".8" fill="currentColor"/></svg>Keluar</button></div>
+        <div class="sidebar-foot">${help}<button class="logout" id="btn-logout">${LOGOUT_ICON}Keluar</button></div>
       </aside>
       <main class="main">
         <div class="page-head">
           <div class="page-head-text">
             <h1 class="page-title" id="page-title">${esc(title)}</h1>
             <div class="page-sub" id="page-sub">${sub}</div>
-          </div>${profileHtml}
+          </div>
         </div>
         ${content}
         ${bantuanSectionHtml}
@@ -656,7 +724,6 @@
       });
       if (elPageTitle) elPageTitle.textContent = (item && item.title) || title;
       if (elPageSub) elPageSub.innerHTML = sub;
-      const pf = shell.querySelector('.profile'); if (pf) pf.hidden = !meta.tahap && key !== meta.menu[0].key;
       document.dispatchEvent(new CustomEvent('arena:view', { detail: key }));
     }
 
@@ -698,18 +765,11 @@
 
     show(meta.menu[0].key);
 
-    // Buka Modal Profil & Pengaturan Akun
-    const btnEdit = document.getElementById('btn-edit-profile');
-    const profileTrigger = document.getElementById('profile-trigger');
-    if (btnEdit || profileTrigger) {
-      const editor = profileEditor(user, btnEdit || profileTrigger);
-      if (btnEdit) btnEdit.onclick = (e) => { e.stopPropagation(); editor.open(); };
-      if (profileTrigger) profileTrigger.onclick = (e) => { e.stopPropagation(); editor.open(); };
-    }
+    if (profile) mountTopbar(user, { roleLabel: meta.label });
 
     document.getElementById('btn-logout').onclick = () => { Auth.logout(); window.location.href = '../login.html'; };
     return { user, show };
   }
 
-  global.Shell = { mount, profileEditor };
+  global.Shell = { mount, mountTopbar, profileEditor, LOGOUT_ICON };
 })(window);

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="id">
 <head>
+  <script src="../assets/js/theme.js"></script>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ajukan Peminjaman - ARENA</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -11,17 +12,28 @@
   <link rel="stylesheet" href="../assets/css/pages/main.css">
   <link rel="stylesheet" href="../assets/css/pages/dashboard-mahasiswa.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="../assets/css/dark.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <!-- #app diisi sidebar+header oleh shell.js; isi di bawah ini = konten halaman -->
   <div id="app">
 
-    <!-- Menu: Ajukan Peminjaman (wizard 5 langkah, memakai POST buat_reservasi.php) -->
+    <!-- Menu: Ajukan Peminjaman (wizard 5 langkah; stepper tampil mulai Langkah 2; navigasi lewat tombol Sebelumnya / Lanjut / klik angka stepper, memakai POST buat_reservasi.php) -->
     <section class="view" data-view="ajukan">
 
-      <!-- STEPPER 5 LANGKAH -->
-      <div class="stepper" id="stepper"></div>
+      <!-- Stepper 1-5: disembunyikan di Langkah 1, tampil di Langkah 2-5 (diatur oleh go() di dasboard-mahasiswa.js) -->
+      <div class="stepper" id="stepper" hidden>
+        <div class="step" data-goto="1" role="button" tabindex="0" aria-label="Langkah 1: Unduh Surat Peminjaman"><div class="circle">1</div><span>Unduh Surat Peminjaman</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-goto="2" role="button" tabindex="0" aria-label="Langkah 2: Data Kegiatan"><div class="circle">2</div><span>Data Kegiatan</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-goto="3" role="button" tabindex="0" aria-label="Langkah 3: Gedung &amp; Jadwal"><div class="circle">3</div><span>Gedung &amp; Jadwal</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-goto="4" role="button" tabindex="0" aria-label="Langkah 4: Upload Proposal"><div class="circle">4</div><span>Upload Proposal</span></div>
+        <div class="step-line"></div>
+        <div class="step" data-goto="5" role="button" tabindex="0" aria-label="Langkah 5: Konfirmasi"><div class="circle">5</div><span>Konfirmasi</span></div>
+      </div>
 
       <div class="card" id="wizard">
         <!-- LANGKAH 1: Unduh Surat Peminjaman Tempat -->
@@ -63,23 +75,24 @@
           <div class="field"><label for="f-pj-kontak">Kontak WhatsApp / HP Penanggung Jawab <span class="wajib" title="Wajib diisi">*</span></label><input class="input" id="f-pj-kontak" maxlength="30" placeholder="08xxxxxxxxxx"></div>
         </div>
 
-        <div style="margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #fff;">
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 13px;">
-          <strong>Pilih Lokasi dari Peta Kampus</strong>
-            <div style="display: flex; gap: 12px; align-items: center;">
-              <span><i style="display:inline-block;width:10px;height:10px;background:#16a34a;border-radius:2px;margin-right:4px;"></i>Tersedia</span>
-              <span><i style="display:inline-block;width:10px;height:10px;background:#dc2626;border-radius:2px;margin-right:4px;"></i>Penuh</span>
-              <span><i style="display:inline-block;width:10px;height:10px;background:#2563eb;border-radius:2px;margin-right:4px;"></i>Dipilih</span>
-            </div>
-          </div>
-        <div id="peta-kampus" style="height: 340px; width: 100%; z-index: 1;"></div>
-        </div>
 
         <!-- LANGKAH 3: Gedung & Jadwal (Dukungan Multi-Hari & Multi-Tempat) -->
         <div class="step-panel" data-step="3">
+          <div style="margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #fff;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 13px;">
+            <strong>Pilih Lokasi dari Peta Kampus</strong>
+              <div style="display: flex; gap: 12px; align-items: center;">
+                <span><i style="display:inline-block;width:10px;height:10px;background:#16a34a;border-radius:2px;margin-right:4px;"></i>Tersedia</span>
+                <span><i style="display:inline-block;width:10px;height:10px;background:#dc2626;border-radius:2px;margin-right:4px;"></i>Penuh</span>
+                <span><i style="display:inline-block;width:10px;height:10px;background:#2563eb;border-radius:2px;margin-right:4px;"></i>Dipilih</span>
+              </div>
+            </div>
+          <div id="peta-kampus" style="height: 340px; width: 100%; z-index: 1;"></div>
+          </div>
+
           <div class="grid cols-2 pilih-gedung-lantai">
             <div class="field">
-              <label>Pilih Gedung</label>
+              <label for="dd-tempat-input">Pilih Gedung</label>
               <div id="dd-tempat"></div>
               <p class="hint" id="info-gedung"></p>
             </div>
