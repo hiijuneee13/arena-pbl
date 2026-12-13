@@ -608,7 +608,7 @@
               <span class="bantuan-qa-icon">&#9660;</span>
             </button>
             <div class="bantuan-qa-answer">
-              Karena berkas didistribusikan secara estafet digital, approver langsung menerima berkas saat giliran tiba. Proses normal biasanya memakan waktu 1–3 hari kerja. Antrean yang macet lebih dari 3 hari akan otomatis masuk dalam radar peringatan admin untuk diberikan pengingat (reminder).
+              Karena berkas didistribusikan secara estafet digital, approver langsung menerima berkas saat giliran tiba. Proses normal biasanya memakan waktu 1–3 hari kerja. 
             </div>
           </div>
 

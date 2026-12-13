@@ -96,20 +96,7 @@
 
     <!-- ================= VIEW 1: DASHBOARD ================= -->
     <section class="view" data-view="dashboard">
-      <div id="stats" class="grid cols-5"></div>
-
-      <!-- BANNER ANTREAN MACET > 3 HARI (Fitur Rizal - Admin 5) -->
-      <div id="banner-macet" class="alert-warn">
-        <div class="alert-head">
-          <div class="alert-title">
-            <span class="alert-icon">⚠️</span>
-            <h3>Perhatian: Antrean Pengajuan Macet Lebih dari 3 Hari</h3>
-          </div>
-          <span class="pill-count" id="badge-macet-count">0 Pengajuan</span>
-        </div>
-        <p>Pengajuan di bawah ini tertahan tanpa progres persetujuan lebih dari 3 hari. Admin dapat mengingatkan pejabat terkait.</p>
-        <div class="table-wrap"><div id="tbl-macet"></div></div>
-      </div>
+      <div id="stats" class="grid cols-4"></div>
 
       <div class="split">
         <!-- Fasilitas Ringkas -->
@@ -273,52 +260,18 @@ async function renderDashboard() {
   await loadStore();
   const rekap = res.rekap;
 
-  // Stats Grid 5 Kolom (kartu seragam, sama dengan dashboard role lain)
+  // Stats Grid 4 Kolom (kartu seragam, sama dengan dashboard role lain)
   $('#stats').innerHTML = [
     ['Total Pengajuan', rekap.total, ''],
     ['Sedang Berjalan', rekap.in_progress, '#2563EB'],
     ['Perlu Revisi', rekap.need_revision, '#D97706'],
-    ['Disetujui', rekap.approved, '#059669'],
-    ['Antrean Macet (>3h)', rekap.macet, '#DC2626']
+    ['Disetujui', rekap.approved, '#059669']
   ].map(([label, val, color]) => `
     <div class="card stat">
       <div class="label">${label}</div>
       <div class="value"${color ? ` style="color:${color}"` : ''}>${val}</div>
     </div>
   `).join('');
-
-  // Antrean Macet Table
-  const macetList = res.antrean_macet || [];
-  $('#badge-macet-count').textContent = `${macetList.length} Pengajuan Tertahan`;
-  if (!macetList.length) {
-    $('#tbl-macet').innerHTML = '<div class="empty-note">Semua pengajuan berjalan lancar (tidak ada antrean yang macet lebih dari 3 hari).</div>';
-  } else {
-    $('#tbl-macet').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th class="${TH}">Nomor</th>
-            <th class="${TH}">Kegiatan</th>
-            <th class="${TH}">Posisi Tahap Tertahan</th>
-            <th class="${TH}">Lama Macet</th>
-            <th class="${TH}">Aksi</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${macetList.map((m) => `
-            <tr>
-              <td class="${TD}" style="font-weight:600">${esc(m.nomor_pengajuan)}</td>
-              <td class="${TD}"><b>${esc(m.nama_acara)}</b></td>
-              <td class="${TD}"><span class="badge warn">${esc(m.nama_tahap || 'Approver')}</span></td>
-              <td class="${TD}" style="color:#B45309;font-weight:700">${m.hari_macet} Hari</td>
-              <td class="${TD}"><button type="button" class="btn btn-sm btn-warn" data-aksi="reminder" data-id="${esc(m.id_reservasi)}">Kirim Reminder</button>
-                <button type="button" class="btn btn-sm btn-ghost" data-timeline="${esc(m.id_reservasi)}">Riwayat</button></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-  }
 
   // Gedung Ringkas
   const gedungList = store.gedung;

@@ -17,7 +17,7 @@ try {
                                 g.id AS id_gedung, g.nama AS nama_gedung, COALESCE(j.nama, 'Umum') AS lokasi
                          FROM satpam_gedung sg
                          JOIN users u   ON u.id = sg.satpam_id
-                         JOIN gedung g  ON g.id = sg.gedung_id
+                         JOIN gedung g  ON g.id = sg.gedung_id AND g.is_active   -- gedung Nonaktif disembunyikan
                          LEFT JOIN jurusan j ON j.id = g.jurusan_id
                          ORDER BY u.nama, g.nama");
     $data = [];

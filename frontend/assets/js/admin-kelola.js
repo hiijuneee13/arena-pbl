@@ -6,7 +6,6 @@
      3. Kelola Akun          -> buat/ubah akun, reset password  (users, approver, satpam, organisasi)
      4. Alur Persetujuan     -> atur tahap approver per gedung  (alur_persetujuan)
      5. Penugasan Satpam     -> atur gedung tugas satpam        (satpam_gedung)
-     6. Reminder Approver    -> email pengingat antrean macet   (v_antrean_macet)
    Dimuat oleh pages/dashboard-admin.html SEBELUM skrip inline halaman. Fungsi di sini memakai
    $, esc, store, loadStore, renderDashboard yang didefinisikan skrip inline (dipanggil saat runtime).
    Semua data berasal dari endpoint backend/api/admin/* lewat window.API.
@@ -264,7 +263,7 @@
       });
       fields.push({
         name: 'salin_alur_dari', label: ' Alur Birokrasi', type: 'select',
-        options: [{ value: '', label: ' Atur alur ' }].concat(store.kelola.filter((x) => x.jumlah_tahap_alur > 0).map((x) => ({ value: x.id_gedung, label: `${x.nama_gedung} (${x.jumlah_tahap_alur} tahap)` }))),
+        options: [{ value: '', label: ' Atur alur ' }].concat(store.kelola.filter((x) => x.is_active && x.jumlah_tahap_alur > 0).map((x) => ({ value: x.id_gedung, label: `${x.nama_gedung} (${x.jumlah_tahap_alur} tahap)` }))),
         hint: 'Gedung tanpa alur persetujuan belum bisa dipinjam.'
       });
     }
@@ -671,13 +670,13 @@
     if (rAlur.status !== 'success') { toast(rAlur.message, 'bad'); box.innerHTML = '<div class="empty-note">Alur tidak dapat dimuat.</div>'; return; }
     if (!okGedung) { box.innerHTML = '<div class="empty-note">Data gedung tidak dapat dimuat.</div>'; return; }
     store.alur = rAlur.data || {};
-    box.innerHTML = store.kelola.map((g) => {
+    box.innerHTML = store.kelola.filter((g) => g.is_active).map((g) => {
       const flows = store.alur[String(g.id_gedung)] || [];
       return `
         <div class="card">
           <div class="card-head line">
             <div>
-              <h3>${E(g.nama_gedung)} ${g.is_active ? '' : '<span class="badge bad">Nonaktif</span>'}</h3>
+              <h3>${E(g.nama_gedung)}</h3>
               <p class="card-sub">${flows.length ? `Total ${flows.length} tahapan persetujuan berjenjang` : 'Alur persetujuan belum diatur, gedung ini belum bisa dipinjam.'}</p>
             </div>
             <button type="button" class="btn btn-sm" data-aksi="edit-alur" data-id="${g.id_gedung}">${flows.length ? 'Atur Alur' : '+ Buat Alur'}</button>
@@ -693,7 +692,7 @@
             `).join('')}
           </div>
         </div>`;
-    }).join('') || '<div class="empty-note">Belum ada gedung.</div>';
+    }).join('') || '<div class="empty-note">Belum ada gedung aktif.</div>';
   }
 
   function formAlur(idGedung) {
@@ -777,46 +776,23 @@
     if (!s) { return; }
     const terpilih = {};
     s.gedung.forEach((g) => { terpilih[g.id_gedung] = true; });
-    const fields = store.kelola.map((g) => ({
+    const gedungAktif = store.kelola.filter((g) => g.is_active);
+    const fields = gedungAktif.map((g) => ({
       name: 'g_' + g.id_gedung, label: g.nama_gedung, type: 'checkbox',
-      checkLabel: `${g.nama_gedung} (${g.nama_jurusan || 'Umum'})${g.is_active ? '' : ' - nonaktif'}`
+      checkLabel: `${g.nama_gedung} (${g.nama_jurusan || 'Umum'})`
     }));
     const values = {};
-    store.kelola.forEach((g) => { values['g_' + g.id_gedung] = !!terpilih[g.id_gedung]; });
+    gedungAktif.forEach((g) => { values['g_' + g.id_gedung] = !!terpilih[g.id_gedung]; });
     formModal({
       title: 'Atur Gedung Tugas Satpam',
       subtitle: `${s.nama_lengkap} (${s.email})`,
       message: 'Centang gedung yang dijaga satpam ini. Satpam hanya melihat jadwal dan memvalidasi QR untuk gedung tugasnya.',
       fields, values,
-      onSubmit: (v) => API.simpanSatpamGedung(s.id_user, store.kelola.filter((g) => v['g_' + g.id_gedung]).map((g) => g.id_gedung)),
+      onSubmit: (v) => API.simpanSatpamGedung(s.id_user, gedungAktif.filter((g) => v['g_' + g.id_gedung]).map((g) => g.id_gedung)),
       onDone: () => { renderSatpam(); }
     });
   }
 
-
-  /* ==================================================================
-     6. REMINDER APPROVER (antrean macet)
-     Backend menyiapkan isi email + tautan mailto dan mencatatnya di log; pengiriman dilakukan admin lewat aplikasi emailnya.
-     ================================================================== */
-  async function siapkanReminder(idReservasi, tombol) {
-    if (tombol) { tombol.disabled = true; }
-    const res = await API.siapkanReminder(idReservasi);
-    if (tombol) { tombol.disabled = false; }
-    if (res.status !== 'success') { toast(res.message || 'Gagal menyiapkan email pengingat.', 'bad'); return; }
-    const d = res.data;
-    formModal({
-      title: 'Kirim Reminder ke Approver',
-      subtitle: `Kepada: ${d.nama_approver} <${d.to}>`,
-      message: `Subjek: ${d.subject}`,
-      preview: d.body,
-      submitLabel: 'Buka Aplikasi Email',
-      onSubmit: async () => {
-        global.location.href = d.mailto;
-        return { status: 'success', message: 'Aplikasi email dibuka. Kirim email dari sana agar pengingat sampai.' };
-      },
-      onDone: () => {}
-    });
-  }
 
   /* ------------------------------------------------------------------
      Satu pendengar klik untuk semua tombol aksi di halaman admin (event delegation).
@@ -842,7 +818,6 @@
       case 'toggle-user': konfirmasiToggleUser(id, el.dataset.aktif === 'true'); break;
       case 'edit-alur': formAlur(id); break;
       case 'edit-satpam': formSatpam(id); break;
-      case 'reminder': siapkanReminder(id, el); break;
       default: break;
     }
   });

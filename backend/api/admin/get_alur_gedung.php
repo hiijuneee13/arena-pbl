@@ -12,6 +12,7 @@ try {
     $stmt = $pdo->query("SELECT ap.gedung_id AS id_gedung, ap.urutan AS tahap_ke, j.nama AS nama_jabatan, j.id AS jabatan_id, j.cakupan
                          FROM alur_persetujuan ap
                          JOIN jabatan j ON j.id = ap.jabatan_id
+                         JOIN gedung g  ON g.id = ap.gedung_id AND g.is_active   -- gedung Nonaktif disembunyikan
                          ORDER BY ap.gedung_id, ap.urutan");
     $per_gedung = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {

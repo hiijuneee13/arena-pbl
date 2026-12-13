@@ -13,7 +13,7 @@ try {
     // Ambil daftar gedung tugas satpam
     $stmt_cek = $pdo->prepare("SELECT g.id, g.nama, COALESCE(j.nama, 'Fasilitas Umum') AS lokasi
                                FROM satpam_gedung sg
-                               JOIN gedung g ON g.id = sg.gedung_id
+                               JOIN gedung g ON g.id = sg.gedung_id AND g.is_active
                                LEFT JOIN jurusan j ON j.id = g.jurusan_id
                                WHERE sg.satpam_id = :id_user
                                ORDER BY g.id");

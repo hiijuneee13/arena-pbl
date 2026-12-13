@@ -10,6 +10,7 @@ try {
     // Mengambil data gedung dari View v_gedung
     $sql = "SELECT id_gedung, nama_gedung, lokasi, fasilitas, kapasitas, status_operasional, is_active, jam_buka, jam_tutup, wajib_proposal
             FROM v_gedung
+            WHERE is_active   -- gedung Nonaktif hanya tampil di Kelola Fasilitas (get_kelola_gedung.php)
             ORDER BY nama_gedung ASC";
     $stmt = $pdo->query($sql);
     $data_gedung = $stmt->fetchAll(PDO::FETCH_ASSOC);

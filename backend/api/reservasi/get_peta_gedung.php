@@ -35,6 +35,7 @@ try {
                   AND res.waktu_selesai > :mulai
             ) AS ruangan_terpakai
         FROM v_peta_gedung v
+        WHERE EXISTS (SELECT 1 FROM gedung gx WHERE gx.id = v.gedung_id AND gx.is_active)
         ORDER BY v.gedung_id ASC
     ";
 

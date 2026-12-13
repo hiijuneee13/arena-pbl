@@ -41,8 +41,10 @@ try {
         if ((int)$cek->fetchColumn() !== count($gedung_ids)) { $pdo->rollBack(); tolak("Ada gedung yang tidak ditemukan!"); }
     }
 
-    $pdo->prepare("DELETE FROM satpam_gedung WHERE satpam_id = :s")->execute([':s' => $satpam_id]);
-    $ins = $pdo->prepare("INSERT INTO satpam_gedung (satpam_id, gedung_id) VALUES (:s, :g)");
+    // Hanya penugasan di gedung AKTIF yang diganti. Penugasan di gedung Nonaktif (tidak tampil di form) dibiarkan,
+    // supaya tidak hilang diam-diam dan kembali otomatis bila gedungnya diaktifkan lagi.
+    $pdo->prepare("DELETE FROM satpam_gedung WHERE satpam_id = :s AND gedung_id IN (SELECT id FROM gedung WHERE is_active)")->execute([':s' => $satpam_id]);
+    $ins = $pdo->prepare("INSERT INTO satpam_gedung (satpam_id, gedung_id) VALUES (:s, :g) ON CONFLICT DO NOTHING");
     foreach ($gedung_ids as $g) { $ins->execute([':s' => $satpam_id, ':g' => $g]); }
     $pdo->commit();
 
