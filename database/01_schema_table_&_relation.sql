@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS ruangan (
 );
 
 -- ============================================================================
--- 4. TABEL PENUGASAN POS SATPAM & ALUR PERSETUJUAN ESTAFET PER GEDUNG
+-- 4. TABEL PENUGASAN POS SATPAM & ALUR PERSETUJUAN ESTAFET PER GEDUNG        
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS satpam_gedung (
   satpam_id INT NOT NULL REFERENCES satpam(user_id) ON DELETE CASCADE,
