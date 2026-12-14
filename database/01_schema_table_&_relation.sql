@@ -102,22 +102,22 @@ CREATE TABLE IF NOT EXISTS alur_persetujuan (
 -- ============================================================================
 -- 5. TABEL TRANSAKSI RESERVASI, ITEM TEMPAT, APPROVAL, RIWAYAT & DOKUMEN
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS reservasi (
-  id             SERIAL PRIMARY KEY,
-  kode_reservasi VARCHAR(50)  NOT NULL UNIQUE,
-  user_id        INT          NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  judul_acara    VARCHAR(200) NOT NULL,
-  deskripsi      TEXT         NULL,
-  nama_pj        VARCHAR(150) NOT NULL,
-  nim_pj         VARCHAR(30)  NULL,
-  kontak_pj      VARCHAR(30)  NOT NULL,
-  waktu_mulai    TIMESTAMP    NOT NULL,
-  waktu_selesai  TIMESTAMP    NOT NULL,
-  status         VARCHAR(20)  NOT NULL DEFAULT 'diproses'
-                 CHECK (status IN ('diproses', 'revisi', 'disetujui', 'ditolak', 'dibatalkan')),
-  qr_token       VARCHAR(100) NULL UNIQUE,
-  created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+CREATE TABLE reservasi (
+  id            SERIAL PRIMARY KEY,
+  organisasi_id INTEGER      NOT NULL REFERENCES organisasi(user_id),
+  nama_kegiatan VARCHAR(200) NOT NULL,
+  deskripsi     TEXT,
+  pj_nama       VARCHAR(100) NOT NULL,
+  pj_nim        VARCHAR(30)  NOT NULL,
+  pj_kontak     VARCHAR(30)  NOT NULL,
+  waktu_mulai   TIMESTAMPTZ  NOT NULL,
+  waktu_selesai TIMESTAMPTZ  NOT NULL,
+  status        VARCHAR(20)  NOT NULL DEFAULT 'diproses'
+                CHECK (status IN ('diproses', 'revisi', 'disetujui', 'ditolak', 'dibatalkan_sistem')),
+  alasan_batal  TEXT,
+  kode_verifikasi UUID UNIQUE,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
   CHECK (waktu_selesai > waktu_mulai)
 );
 
