@@ -12,6 +12,7 @@
 
   const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // CSS modal riwayat; dipasang sekali ke <head>.
   const CSS = `
   .tl-modal { width:min(680px, 94vw); max-height:88vh; overflow:auto; }
   .tl-head h2 { margin:0 0 4px; }
@@ -47,8 +48,10 @@
     document.head.appendChild(st);
   }
 
+  // Label status tahap persetujuan untuk tampilan.
   const NAMA_STATUS = { menunggu: 'Menunggu', disetujui: 'Disetujui', revisi: 'Minta Revisi', ditolak: 'Ditolak' };
 
+  // Susun HTML isi modal: ringkasan pengajuan, daftar tahapan persetujuan (dengan status & catatan), dan garis waktu kejadian. Semua data di-escape.
   function isi(d) {
     const multi = d.tgl_mulai && d.tgl_selesai && d.tgl_mulai !== d.tgl_selesai;
     const tgl = multi ? `${UI.fmtTgl(d.tgl_mulai)} s/d ${UI.fmtTgl(d.tgl_selesai)}` : UI.fmtTgl(d.tgl_mulai);
@@ -85,18 +88,21 @@
       </ul>`;
   }
 
+  // Buka modal Riwayat Lengkap satu pengajuan: tampilkan "Memuat..." lalu isi setelah data dari server tiba.
   function open(id) {
     pasangCss();
     const overlay = document.createElement('div');
     overlay.className = 'overlay open';
     overlay.innerHTML = '<div class="modal tl-modal" role="dialog" aria-modal="true"><div id="tl-body"><p class="tl-sub">Memuat riwayat pengajuan...</p></div><div class="tl-actions"><button type="button" class="btn btn-ghost" data-tl-tutup>Tutup</button></div></div>';
     document.body.appendChild(overlay);
+    // Tutup modal dan lepas listener Escape; modal juga tertutup lewat klik di luar atau tombol Tutup.
     const tutup = () => { document.removeEventListener('keydown', onKey); overlay.remove(); };
     const onKey = (e) => { if (e.key === 'Escape') { tutup(); } };
     document.addEventListener('keydown', onKey);
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) { tutup(); } });
     overlay.querySelector('[data-tl-tutup]').addEventListener('click', tutup);
 
+    // Ambil timeline dari server; bila gagal tampilkan pesan error di dalam modal.
     API.timelineReservasi(id).then((res) => {
       const body = overlay.querySelector('#tl-body');
       if (!body) { return; }
@@ -105,6 +111,7 @@
     });
   }
 
+  // Delegasi klik: elemen apa pun dengan atribut data-timeline="<id_reservasi>" membuka modal ini.
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-timeline]');
     if (el) { e.preventDefault(); open(el.dataset.timeline); }

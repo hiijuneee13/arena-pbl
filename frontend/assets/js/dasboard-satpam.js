@@ -9,21 +9,26 @@
 (function () {
   'use strict';
 
+  // Penjaga halaman: hanya role Satpam yang boleh membuka halaman ini.
   const user = Auth.requireRole(['Satpam']);
   if (!user) return;
+  // Pasang kerangka halaman (sidebar, header) untuk Satpam.
   Shell.mount({ title: 'Jadwal Gedung Tugas' });
 
   const esc = UI.esc;
   const $ = (id) => document.getElementById(id);
+  // Jadwal disegarkan otomatis setiap 30 detik (dalam milidetik).
   const POLL_MS = 30000;
   const hariIni = () => API.ymd(new Date());
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
+  // jadwalSemua = semua jadwal gedung tugas; filterKategori = pilihan filter di tab Jadwal; cal = bulan/tahun kalender yang ditampilkan.
   let jadwalSemua = [];
   let filterKategori = 'Semua';
   const cal = { y: new Date().getFullYear(), m: new Date().getMonth() };
 
   /* Baris Tabel */
+  // Satu baris tabel jadwal: waktu, tanggal (mendukung multi-hari), acara + gedung, penanggung jawab + kontak, status kegiatan, dan tombol QR (bila surat sudah terbit).
   const baris = (j) => `
     <tr>
       <td><b>${esc(UI.fmtRentang(j.jam_mulai, j.jam_selesai))}</b></td>
@@ -37,6 +42,7 @@
     </tr>
   `;
 
+  // Kepala tabel jadwal yang dipakai bersama tabel "Hari Ini" dan "Semua".
   const kepala = () => `
     <thead>
       <tr>
@@ -50,6 +56,7 @@
     </thead>
   `;
 
+  // Muat jadwal dari server (hanya gedung tugas satpam ini) lalu tampilkan; bila gagal tampilkan pesan error di tabel.
   async function load() {
     const res = await API.dashboardSatpam();
     if (res.status !== 'success') {
@@ -62,16 +69,21 @@
     jadwalSemua = res.data || [];
     $('nama-gedung').textContent = res.nama_gedung || 'Gedung Tugas Satpam';
     $('lokasi-gedung').textContent = res.lokasi || '';
+    // Catat jam sinkronisasi terakhir untuk ditampilkan ke pengguna.
     const jam = new Date().toTimeString().slice(0, 8);
     $('sync').textContent = `Terakhir disinkronkan pukul ${jam}`;
 
     render();
   }
 
+  // Hitung dan tampilkan kartu statistik serta tabel "Hari Ini".
   function render() {
     const today = hariIni();
+    // Acara hari ini: tanggal hari ini berada dalam rentang tanggal mulai-selesai acara (termasuk multi-hari).
     const hariIniList = jadwalSemua.filter((j) => (today >= j.tgl_mulai && today <= j.tgl_selesai));
+    // Acara yang statusnya "Sedang Berlangsung".
     const sedangBerlangsungList = jadwalSemua.filter((j) => j.status_waktu === 'Sedang Berlangsung');
+    // Acara berstatus "Akan Datang" (termasuk "Akan Datang Hari Ini").
     const akanDatangList = jadwalSemua.filter((j) => (j.status_waktu && j.status_waktu.indexOf('Akan Datang') !== -1));
 
     const stat = (l, v) => `<div class="card stat reveal"><div class="label">${l}</div><div class="value">${v}</div></div>`;
@@ -86,6 +98,7 @@
       '</tbody>';
 
     // Filter Dropdown di Tab Jadwal
+    // Dropdown filter di tab Jadwal dibuat sekali saja.
     if (!$('filter-jadwal').hasChildNodes()) {
       $('filter-jadwal').appendChild(UI.dropdown({
         label: 'Semua Status Jadwal',
@@ -98,6 +111,7 @@
     renderKalender(today);
   }
 
+  // Tampilkan tabel semua jadwal sesuai filter yang dipilih (semua, khusus hari ini, sedang berlangsung, atau akan datang).
   function renderSemua() {
     const today = hariIni();
     let rows = jadwalSemua;
@@ -116,6 +130,7 @@
   }
 
   /* Kalender Bulanan */
+  // Gambar kalender bulanan; tiap hari menampilkan chip acara yang jatuh pada tanggal itu.
   function renderKalender(today) {
     $('cal-title').textContent = `${BULAN[cal.m]} ${cal.y}`;
     const el = $('cal');
@@ -135,6 +150,7 @@
     }
   }
 
+  // Klik chip acara di kalender membuka modal detail jadwal (modal dibuat oleh UI.bukaDetailJadwal).
   /* Modal detail jadwal: klik badge acara di kalender (modal-nya dibuat oleh UI.bukaDetailJadwal) */
   UI.pasangKlikJadwal($('cal'), (i) => {
     const j = jadwalSemua[i];
@@ -152,9 +168,11 @@
     ] };
   });
 
+  // Tombol bulan sebelumnya/berikutnya; tahun ikut berganti saat melewati Januari/Desember.
   $('cal-prev').onclick = () => { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } renderKalender(hariIni()); };
   $('cal-next').onclick = () => { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } renderKalender(hariIni()); };
 
+  // Modal pemindai QR: kolom kode dikosongkan dan hasil lama disembunyikan setiap dibuka.
   /* Modal Scan QR */
   $('btn-open-scanner').onclick = () => {
     $('input-qr-code').value = '';
@@ -162,8 +180,10 @@
     UI.modal.open('m-scan-qr');
   };
 
+  // Proses verifikasi kode QR: kirim ke server dan tampilkan hasil keabsahan surat izin.
   $('btn-proses-scan').onclick = async () => {
     const code = $('input-qr-code').value.trim();
+    // Validasi: kode QR tidak boleh kosong. Pesan: "Masukkan kode QR hasil scan terlebih dahulu!"
     if (!code) {
       UI.toast('Masukkan kode QR hasil scan terlebih dahulu!', 'bad');
       return;
@@ -176,6 +196,7 @@
     const resBox = $('scan-result');
     resBox.style.display = 'block';
 
+    // Kode tidak ditemukan / tidak valid: kotak hasil berwarna merah dengan pesan "SURAT IZIN TIDAK VALID / PALSU".
     if (res.status !== 'success') {
       resBox.style.background = '#FEF2F2';
       resBox.style.border = '1px solid #FECACA';
@@ -187,10 +208,12 @@
       return;
     }
 
+    // Kode valid: cek dua hal, apakah pengajuan Approved dan apakah gedungnya termasuk gedung tugas satpam ini.
     const d = res.data;
     const isValidGedung = res.is_gedung_sesuai;
     const isApproved = res.is_approved;
 
+    // Warna hasil: hijau bila Approved dan gedung sesuai; kuning (peringatan) bila salah satunya tidak terpenuhi.
     let bg = '#F0FDF4', border = '#BBF7D0', color = '#15803D';
     if (!isApproved || !isValidGedung) {
       bg = '#FFFBEB'; border = '#FDE68A'; color = '#B45309';
@@ -200,6 +223,7 @@
     resBox.style.border = `1px solid ${border}`;
     resBox.style.color = color;
 
+    // Tampilkan rincian surat (nomor, acara, penanggung jawab, tempat + tanda gedung tugas sesuai/tidak, waktu, status waktu).
     resBox.innerHTML = `
       <div style="font-weight:700; font-size:15px; margin-bottom:8px;">${esc(res.message)}</div>
       <div style="font-size:13px; line-height:1.6; color:#1F2937;">
@@ -213,6 +237,7 @@
     `;
   };
 
+  // Event klik tombol "Lihat QR": tampilkan QR surat dan rincian singkatnya di modal.
   /* Modal Detail QR */
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-qr]');
@@ -231,6 +256,7 @@
     }
   });
 
+  // Muat jadwal saat halaman dibuka lalu perbarui otomatis berkala.
   load();
   setInterval(load, POLL_MS);
 })();

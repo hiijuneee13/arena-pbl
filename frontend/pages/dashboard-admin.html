@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="id">
 <head>
+  <!-- Tema dimuat paling awal agar mode terang/gelap langsung diterapkan. -->
   <script src="../assets/js/theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,6 +44,7 @@
   <!-- ===== SIDEBAR ADMIN ===== -->
   <aside class="sidebar">
     <div class="brand"><div class="brand-logo">A</div>ARENA</div>
+    <!-- Menu sidebar admin: atribut data-menu menentukan tampilan (view) yang dibuka lewat fungsi show(). -->
     <button data-menu="dashboard" class="menu-item with-icon menu" type="button">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
       Dashboard
@@ -77,6 +79,7 @@
     </button>
 
     <div class="sidebar-foot">
+      <!-- Tombol Keluar: menghapus sesi lalu kembali ke halaman login (listener dipasang di skrip bawah). -->
       <button id="btn-logout" type="button" class="logout">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         Keluar
@@ -85,6 +88,7 @@
   </aside>
 
   <!-- ===== KONTEN ADMIN ===== -->
+  <!-- Area konten; tiap <section class="view" data-view="..."> adalah satu halaman menu dan hanya yang class-nya "active" yang tampil. -->
   <main class="main">
 
     <div class="page-head">
@@ -95,6 +99,7 @@
     </div>
 
     <!-- ================= VIEW 1: DASHBOARD ================= -->
+    <!-- VIEW dashboard: kartu statistik (#stats), ringkasan fasilitas, dan aktivitas terkini (diisi JavaScript). -->
     <section class="view" data-view="dashboard">
       <div id="stats" class="grid cols-4"></div>
 
@@ -105,6 +110,7 @@
             <h2>Fasilitas Kampus &amp; Status Operasional</h2>
             <button data-goto="gedung" class="btn btn-ghost btn-sm">Kelola Fasilitas &rarr;</button>
           </div>
+          <!-- Tempat filter + tabel ringkasan gedung (dibuat oleh admin-kelola.js). -->
           <div id="filter-dash-gedung"></div>
           <div class="table-wrap"><div id="tbl-dash-gedung"></div></div>
         </div>
@@ -115,6 +121,7 @@
             <h2>Aktivitas Terkini</h2>
             <button data-goto="logs" class="text-link">Semua Log &rarr;</button>
           </div>
+          <!-- Kolom cari dan daftar aktivitas terkini (dibuat oleh gambarLogRingkas). -->
           <div id="search-log-summary"></div>
           <div id="log-summary" class="log-list"></div>
         </div>
@@ -130,6 +137,7 @@
             <p class="card-sub">Cari berdasarkan nomor, kegiatan, organisasi/OKI, penanggung jawab, gedung, atau tanggal; bisa dikombinasikan dengan filter status, gedung, dan rentang tanggal.</p>
           </div>
         </div>
+        <!-- Tempat bar filter, tabel, dan paginasi monitoring reservasi (dibuat oleh ListTools.bar). -->
         <div id="filter-monitoring"></div>
         <div class="table-wrap"><div id="tbl-semua-reservasi"></div></div>
         <div id="pager-monitoring"></div>
@@ -144,6 +152,7 @@
             <h2>Pengelolaan Gedung, Jam Operasional &amp; Ruangan</h2>
             <p class="card-sub">Atur jam operasional, wajib/opsional proposal, dan kelola ruangan per gedung</p>
           </div>
+          <!-- Tombol tambah gedung; data-aksi="tambah-gedung" ditangani listener klik di admin-kelola.js. -->
           <button type="button" class="btn" data-aksi="tambah-gedung">+ Tambah Gedung</button>
         </div>
         <div id="filter-kelola-gedung"></div>
@@ -156,6 +165,7 @@
       <div class="card">
         <h2 class="card-title">Pengaturan Alur Persetujuan Gedung</h2>
         <p class="card-sub">Konfigurasi urutan persetujuan pejabat approver untuk tiap gedung tanpa mengubah kode sumber.</p>
+        <!-- Tempat kolom cari dan daftar kartu alur persetujuan tiap gedung. -->
         <div id="search-alur"></div>
         <div id="list-alur-gedung" class="stack"></div>
       </div>
@@ -183,6 +193,7 @@
             <h2>Jurusan</h2>
             <p class="card-sub">Dipakai sebagai pemilik gedung dan lingkup Ketua Jurusan.</p>
           </div>
+          <!-- Tombol tambah jurusan/jabatan/akun memakai atribut data-aksi yang ditangani admin-kelola.js (membuka modal form dengan validasi). -->
           <button type="button" class="btn" data-aksi="tambah-jurusan">+ Tambah Jurusan</button>
         </div>
         <div id="search-jurusan"></div>
@@ -230,6 +241,7 @@
   </main>
 </div>
 
+<!-- Urutan script: auth -> api -> ui -> shell -> pencarian -> listtools -> timeline -> admin-kelola; skrip inline halaman setelahnya. (dasboard-admin.js tidak dimuat di halaman ini.) -->
 <script src="../assets/js/auth.js"></script>
 <script src="../assets/js/api.js"></script>
 <script src="../assets/js/ui.js"></script>
@@ -242,19 +254,24 @@
 /* =====================================================================
    DASHBOARD ADMIN LOGIC & STATE (SESUAI FITUR RIZAL)
    ===================================================================== */
+// Penjaga halaman: hanya role AdminTU yang boleh membuka halaman ini; selain itu diarahkan ke login.
 const SESI = Auth.requireRole(['AdminTU']);
 if (SESI) {
+  // Pasang tombol Keluar sidebar dan topbar profil (Shell.mountTopbar).
   document.getElementById('btn-logout').addEventListener('click', () => { Auth.logout(); window.location.href = '../login.html'; });
 
   if (window.Shell && Shell.mountTopbar) Shell.mountTopbar(SESI, { roleLabel: 'Admin TU' });
 }
 
+// Pintasan querySelector ($) dan escape HTML (esc); TH/TD kosong karena gaya tabel sudah diatur di main.css.
 const $ = (s, r = document) => r.querySelector(s);
 const esc = UI.esc;
 const TH = '';   // gaya tabel dari .table di main.css
 const TD = '';
 
+// State halaman admin yang dipakai bersama admin-kelola.js: gedung, reservasi, akun, log, satpam, dan alur persetujuan.
 const store = { gedung: [], reservasi: [], users: [], logs: [], satpam: [], alur: {} };
+// Muat daftar gedung, data dashboard, dan log aktivitas (hingga 300 log terbaru) secara paralel.
 async function loadStore() {
   const [g, d, l] = await Promise.all([API.getGedung(), API.dashboardAdmin(), ambilSemua((page, per) => API.logAktivitas({ page, per_page: per }), 100, 3)]);
   if (g.status === 'success') store.gedung = g.data || [];
@@ -263,6 +280,7 @@ async function loadStore() {
 }
 
 /* Render Data Dashboard */
+// Render dashboard: kartu statistik, tabel fasilitas, dan log aktivitas ringkas.
 async function renderDashboard() {
   const res = await API.dashboardAdmin();
   if (res.status !== 'success') { UI.toast(res.message, 'bad'); return; }
@@ -270,6 +288,7 @@ async function renderDashboard() {
   const rekap = res.rekap;
 
   // Stats Grid 4 Kolom (kartu seragam, sama dengan dashboard role lain)
+  // Kartu statistik 4 kolom: total, sedang berjalan, perlu revisi, disetujui.
   $('#stats').innerHTML = [
     ['Total Pengajuan', rekap.total, ''],
     ['Sedang Berjalan', rekap.in_progress, '#2563EB'],
@@ -286,6 +305,7 @@ async function renderDashboard() {
   await renderDashGedung();
 
   // Log Aktivitas Ringkas (dengan pencarian cepat)
+  // Pasang kolom cari log ringkas sekali saja.
   fLogRingkas = fLogRingkas || AdminSearch.pastikan('#search-log-summary', {
     placeholder: 'Cari aktivitas, target, atau nama pengguna...', onChange: gambarLogRingkas
   });
@@ -293,10 +313,13 @@ async function renderDashboard() {
 }
 
 let fLogRingkas = null;
+// Panel Aktivitas Terkini menampilkan 4 log; saat mencari menampilkan sampai 8 log.
 const LOG_RINGKAS_DEFAULT = 4, LOG_RINGKAS_CARI = 8;
 
+// Teks yang bisa dicari pada satu log: admin, jenis, target, rincian, dan tanggal dalam beberapa format.
 const teksLog = (l) => [l.nama_admin, l.jenis_aktivitas, l.target_entitas, l.detail, l.created_at, AdminSearch.tgl(l.created_at)];
 
+// Gambar log ringkas sesuai kata kunci; bila hasil melebihi batas tampil tombol "Lihat ... hasil lainnya" menuju halaman Log Aktivitas.
 function gambarLogRingkas() {
   const q = fLogRingkas ? fLogRingkas.value : '';
   const cocok = q ? store.logs.filter((l) => AdminSearch.match(teksLog(l), q)) : store.logs;
@@ -319,29 +342,35 @@ function gambarLogRingkas() {
 /* Render Monitoring Semua Reservasi.
    Filter status/gedung/tanggal diambil dari server (admin/cari_reservasi.php), seluruh halaman hasilnya dikumpulkan sekali,
    lalu kata kunci disaring di sisi klien secara real-time (nama kegiatan, organisasi/OKI, PJ, gedung, tanggal, nomor). */
+// State monitoring reservasi: bar filter, cache hasil server (kunci filter, baris, total), dan token untuk mengabaikan respons usang.
 let monitoringBar = null;
 const monCache = { kunci: null, rows: [], total: 0 };
 let monToken = 0, logToken = 0;
 
 // Mengumpulkan semua halaman hasil (maks. 2000 baris) untuk satu kombinasi filter server
+// Kumpulkan semua halaman hasil dari server (maksimal 20 halaman x 100 = 2000 baris) untuk satu kombinasi filter.
 async function ambilSemua(fetchHalaman, perPage = 100, maksHalaman = 20) {
   let rows = [], total = 0, pertama = null;
   for (let page = 1; page <= maksHalaman; page++) {
     const res = await fetchHalaman(page, perPage);
+    // Bila satu halaman gagal, hentikan dan kembalikan error.
     if (res.status !== 'success') { return { error: res }; }
     if (!pertama) { pertama = res; }
     const data = res.data || [];
     total = Number(res.total) || 0;
     rows = rows.concat(data);
+    // Berhenti bila data habis atau semua baris sudah terkumpul.
     if (!data.length || rows.length >= total) { break; }
   }
   return { rows, total, pertama };
 }
 
 // Catatan bila data yang dimuat lebih sedikit dari total di server (pencarian hanya mencakup yang termuat)
+// Catatan bila data yang termuat lebih sedikit dari total di server (pencarian hanya mencakup data yang termuat).
 const catatanBatas = (cache) => (cache.total > cache.rows.length
   ? `<div class="as-meta" style="margin-top:8px">Pencarian mencakup ${cache.rows.length} dari ${cache.total} data terbaru. Persempit dengan filter untuk mencari data lainnya.</div>` : '');
 
+// Siapkan bar filter monitoring (status, gedung, rentang tanggal, kolom cari) sekali, lalu muat data.
 async function renderMonitoring() {
   if (!store.gedung.length) { await loadStore(); }
   if (!monitoringBar) {
@@ -359,31 +388,39 @@ async function renderMonitoring() {
   muatMonitoring(monitoringBar.state, true);
 }
 
+// Teks yang bisa dicari pada satu reservasi: nomor, acara, organisasi, PJ, gedung, tahap, status, dan tanggal.
 const teksReservasi = (r) => [
   r.nomor_pengajuan, r.nama_acara, r.nama_organisasi, r.penanggung_jawab_nama, r.penanggung_jawab_kontak, r.nama_gedung,
   r.posisi_approval, r.status_akhir, UI.STATUS_LABEL[r.status_akhir],
   AdminSearch.tgl(r.tgl_mulai), AdminSearch.tgl(r.tgl_selesai), r.tgl_mulai, r.tgl_selesai
 ];
 
+// Muat monitoring: filter status/gedung/tanggal dikirim ke server, sedangkan kata kunci disaring di klien sehingga mengetik tidak memanggil server.
 async function muatMonitoring(st, paksa) {
   const box = $('#tbl-semua-reservasi');
   const kunci = [st.status, st.gedung, st.dari, st.sampai].join('|');
+  // Ambil ulang dari server hanya bila filter server berubah (atau dipaksa).
   if (paksa || monCache.kunci !== kunci) {          // hanya filter server yang berubah -> ambil ulang; ketikan kata kunci tidak memanggil server
     const tk = ++monToken;
     box.style.opacity = '.55';
     const hasil = await ambilSemua((page, per) => API.cariReservasi({ status: st.status, gedung_id: st.gedung, dari: st.dari, sampai: st.sampai, page, per_page: per }));
+    // Abaikan hasil usang bila filter sudah berganti lagi saat permintaan masih berjalan.
     if (tk !== monToken) { return; }                // hasil usang (filter sudah berganti lagi)
     box.style.opacity = '';
+    // Bila gagal: tampilkan pesan error dan kosongkan kunci cache agar dicoba ulang.
     if (hasil.error) { UI.toast(hasil.error.message, 'bad'); box.innerHTML = '<div class="empty-note">Data reservasi tidak dapat dimuat.</div>'; monCache.kunci = null; return; }
     monCache.kunci = kunci; monCache.rows = hasil.rows; monCache.total = hasil.total;
   }
+  // Saring kata kunci di klien lalu paginasi (10 per halaman).
   const semua = monCache.rows.filter((r) => AdminSearch.match(teksReservasi(r), st.q));
   const hal = ListTools.paginate(semua, Object.assign({}, st, { q: '' }), { teks: () => '' });
   monitoringBar.setTotal(hal.total, hal.totalHalaman, hal.halaman);
   if (monitoringBar.search) { monitoringBar.search.setCount(semua.length, monCache.rows.length); }
+  // Menandai apakah filter server sedang dipakai untuk memilih pesan kosong yang sesuai.
   const menyaring = st.status || st.gedung || st.dari || st.sampai;
   const list = hal.items;
 
+  // Tabel monitoring: nomor/acara, peminjam & PJ, tempat, waktu, tahap approval, status, dan aksi (Riwayat, Surat & QR untuk yang Approved).
   box.innerHTML = `
     <table class="table">
       <thead>
@@ -422,9 +459,11 @@ async function muatMonitoring(st, paksa) {
 
 /* Render Audit Logs. Filter jenis & tanggal dari server (admin/log_aktivitas.php); kata kunci disaring di klien secara real-time
    (nama aktor, jenis aksi, target, keterangan, waktu/tanggal). */
+// State log aktivitas: bar filter dan cache hasil server (kunci filter, baris, total, daftar jenis).
 let logBar = null;
 const logCache = { kunci: null, rows: [], total: 0, jenis: [] };
 
+// Siapkan bar filter log (jenis, rentang tanggal, kolom cari) sekali, lalu muat data.
 async function renderLogs() {
   if (!logBar) {
     logBar = ListTools.bar({
@@ -434,6 +473,7 @@ async function renderLogs() {
       onChange: muatLogs
     });
   }
+  // Bila datang dari tombol "Lihat hasil lainnya", isi kolom cari dengan kata kunci dari panel ringkas.
   if (store.logQ != null && logBar.search) {     // datang dari tombol "Lihat hasil lainnya" di panel Aktivitas Terkini
     logBar.search.setValue(store.logQ, true);
     logBar.state.q = store.logQ; logBar.state.page = 1;
@@ -442,6 +482,7 @@ async function renderLogs() {
   muatLogs(logBar.state, true);
 }
 
+// Muat log: filter jenis/tanggal dikirim ke server, kata kunci disaring di klien.
 async function muatLogs(st, paksa) {
   const box = $('#tbl-audit-logs');
   const kunci = [st.status, st.dari, st.sampai].join('|');
@@ -451,10 +492,12 @@ async function muatLogs(st, paksa) {
     if (tk !== logToken) { return; }
     if (hasil.error) { UI.toast(hasil.error.message, 'bad'); box.innerHTML = '<div class="empty-note">Log tidak dapat dimuat.</div>'; logCache.kunci = null; return; }
     logCache.kunci = kunci; logCache.rows = hasil.rows; logCache.total = hasil.total;
+    // Daftar jenis aktivitas diambil dari server (atau dikumpulkan dari data) dan dimasukkan ke dropdown.
     // daftar jenis dikumpulkan dari data (sekali, mempertahankan pilihan saat ini)
     const dariServer = hasil.pertama && hasil.pertama.daftar_jenis;
     if (!st.status) { logCache.jenis = Array.isArray(dariServer) && dariServer.length ? dariServer : Array.from(new Set(hasil.rows.map((l) => l.jenis_aktivitas).filter(Boolean))).sort(); }
   }
+  // Isi dropdown jenis aktivitas bila jumlah opsinya berbeda dari data terbaru.
   const pilih = logBar.el.querySelector('[data-f="status"]');
   if (pilih && pilih.options.length - 1 !== logCache.jenis.length) {
     pilih.innerHTML = '<option value="">Semua Jenis</option>' + logCache.jenis.map((j) => `<option value="${esc(j)}"${j === st.status ? ' selected' : ''}>${esc(j)}</option>`).join('');
@@ -465,6 +508,7 @@ async function muatLogs(st, paksa) {
   if (logBar.search) { logBar.search.setCount(semua.length, logCache.rows.length); }
   const menyaring = st.status || st.dari || st.sampai;
   const logs = hal.items;
+  // Tabel audit log: waktu, admin, jenis aktivitas, target, dan rincian.
   box.innerHTML = `
     <table class="table">
       <thead>
@@ -492,6 +536,7 @@ async function muatLogs(st, paksa) {
   `;
 }
 
+// Navigasi menu: tampilkan view sesuai kunci, tandai menu aktif, ubah judul halaman, lalu panggil fungsi render yang sesuai.
 /* Navigasi Menu Admin */
 function show(key) {
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === key));
@@ -522,6 +567,7 @@ function show(key) {
   if (key === 'logs') renderLogs();
 }
 
+// Event klik (delegasi): menu sidebar (data-menu), tautan pintas (data-goto), dan tombol "Lihat hasil lainnya" log.
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-cari-log]')) { store.logQ = fLogRingkas ? fLogRingkas.value : ''; show('logs'); return; }
   const m = e.target.closest('[data-menu]'), g = e.target.closest('[data-goto]');
@@ -529,6 +575,7 @@ document.addEventListener('click', (e) => {
   if (g) show(g.dataset.goto);
 });
 
+// Tampilkan Dashboard saat halaman dibuka.
 show('dashboard');
 </script>
 <script src="../assets/js/responsive.js"></script>

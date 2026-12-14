@@ -1,13 +1,17 @@
+// Modul peta kampus (Leaflet + data PostGIS dari backend) untuk memilih gedung secara visual di langkah 3 form pengajuan.
 const PetaReservasi = (() => {
+  // State peta: map = objek Leaflet; layerGedung = lapisan poligon gedung; dataFiturTerakhir = data gedung terakhir dari server; gedungTerpilihId = gedung yang disorot.
   let map = null;
   let layerGedung = null;
   let dataFiturTerakhir = [];
   let gedungTerpilihId = null;
 
+  // Alamat dasar backend, menyesuaikan lokasi halaman (di dalam /pages/ atau bukan).
   const baseBackend = window.location.pathname.includes('/pages/')
     ? '../../backend'
     : '../backend';
 
+  // Buat peta di elemen #peta-kampus (sekali saja) dan pasang ubin OpenStreetMap; titik pusat diset ke area kampus.
   function init() {
     const container = document.getElementById('peta-kampus');
     if (!container || map) return;
@@ -20,6 +24,7 @@ const PetaReservasi = (() => {
     }).addTo(map);
   }
 
+  // Hitung ulang ukuran peta (diperlukan karena peta awalnya berada di panel yang tersembunyi).
   function refreshUkuran() {
     if (!map) init();
     if (map) {
@@ -27,6 +32,7 @@ const PetaReservasi = (() => {
     }
   }
 
+  // Ambil status ketersediaan gedung pada rentang waktu tertentu dari server lalu gambar ulang peta.
   async function muatData(waktuMulai, waktuSelesai) {
     if (!map) init();
     if (!map) return;
@@ -39,6 +45,7 @@ const PetaReservasi = (() => {
 
       const res = await fetch(`${baseBackend}/api/reservasi/get_peta_gedung.php?${params}`);
       const json = await res.json();
+      // Abaikan hasil bila server melaporkan gagal.
       if (!json.success) return;
 
       dataFiturTerakhir = json.features || [];
@@ -62,9 +69,11 @@ const PetaReservasi = (() => {
       grupTapak.get(key).daftarGedung.push(f.properties);
     });
 
+    // Gambar poligon gedung ke peta: biru = terpilih, hijau = ada ruangan tersedia, merah = penuh pada jam itu.
     layerGedung = L.geoJSON(
       { type: 'FeatureCollection', features: Array.from(grupTapak.values()) },
       {
+        // Warna poligon berdasarkan status: terpilih, tersedia, atau penuh.
         style: (feature) => {
           const isSelected = feature.daftarGedung.some((g) => g.gedung_id === gedungTerpilihId);
           const adaTersedia = feature.daftarGedung.some((g) => g.status === 'tersedia');
@@ -76,6 +85,7 @@ const PetaReservasi = (() => {
             ? { color: '#15803d', fillColor: '#16a34a', weight: 2, fillOpacity: 0.35 }
             : { color: '#b91c1c', fillColor: '#dc2626', weight: 2, fillOpacity: 0.35 };
         },
+        // Popup tiap poligon: nama gedung, status ketersediaan, dan tombol "Pilih Lokasi Ini" (atau "Tetap Pilih Lokasi" bila penuh).
         onEachFeature: (feature, layer) => {
           const htmlPopup = feature.daftarGedung.map((g) => {
             const tersedia = g.status === 'tersedia';
@@ -103,6 +113,7 @@ const PetaReservasi = (() => {
     ).addTo(map);
   }
 
+  // Dipanggil dari tombol di popup: teruskan pilihan ke form (window.pilihGedungDariPeta), sorot gedung, tutup popup.
   function pilihDariPeta(gedungId) {
     if (typeof window.pilihGedungDariPeta === 'function') {
       window.pilihGedungDariPeta(gedungId);
@@ -111,6 +122,7 @@ const PetaReservasi = (() => {
     if (map) map.closePopup();
   }
 
+  // Sorot gedung terpilih dan arahkan peta ke lokasinya dengan animasi.
   function sorotGedung(gedungId) {
     gedungTerpilihId = gedungId || null;
     renderLayer();
@@ -125,6 +137,7 @@ const PetaReservasi = (() => {
   return { init, refreshUkuran, muatData, pilihDariPeta, sorotGedung };
 })();
 
+// Inisialisasi peta setelah halaman selesai dimuat.
 document.addEventListener('DOMContentLoaded', () => {
   PetaReservasi.init();
 });

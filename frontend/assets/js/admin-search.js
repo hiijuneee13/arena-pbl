@@ -30,9 +30,11 @@
 
   const PESAN_KOSONG = 'Data tidak ditemukan untuk kata kunci tersebut';
 
+  // Escape karakter HTML agar teks (mis. kata kunci pencarian) aman ditaruh di innerHTML.
   const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ---------- Normalisasi & pencocokan ---------- */
+  // Normalisasi teks untuk pencarian: hilangkan aksen, huruf kecil, rapikan spasi.
   const norm = (s) => String(s == null ? '' : s)
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/\s+/g, ' ').trim();
@@ -48,14 +50,17 @@
     '2': 'ii', '3': 'iii', '4': 'iv', ii: '2', iii: '3', iv: '4'
   };
 
+  // Cek apakah kata "t" muncul di awal sebuah kata pada teks "hay".
   const kataAwal = (hay, t) => (' ' + hay).indexOf(' ' + t) !== -1;
 
+  // Cocokkan satu kata kunci (beserta alias-nya). Kata pendek (<= 2 huruf) harus cocok di awal kata; kata lebih panjang boleh cocok di mana saja.
   function cocokToken(hay, t) {
     const opsi = [t];
     if (ALIAS[t]) { opsi.push(ALIAS[t]); }
     return opsi.some((x) => (x.length <= 2 ? kataAwal(hay, x) : hay.indexOf(x) !== -1));
   }
 
+  // Pencocokan utama: semua kata di kolom pencarian harus ditemukan (AND, urutan bebas). Kata kunci kosong = selalu cocok.
   function match(bagian, q) {
     const kunci = norm(q);
     if (!kunci) { return true; }
@@ -73,6 +78,7 @@
   }
 
   /* ---------- CSS ---------- */
+  // CSS komponen pencarian; dipasang sekali ke <head> lewat pasangCss.
   const CSS = `
   .as-wrap { display:flex; flex-direction:column; min-width:0; flex:1 1 280px; max-width:440px; }
   .as-field { position:relative; display:flex; align-items:center; width:100%; }
@@ -114,9 +120,11 @@
 
   const IKON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
 
+  // Registri semua kolom cari berdasarkan id (untuk tombol "Hapus pencarian" di pesan kosong).
   const daftar = {};      // id -> field (untuk tombol "Hapus pencarian" di pesan kosong)
   let urut = 0;
 
+  // Buat kolom pencarian seragam (ikon, input, tombol hapus, keterangan jumlah hasil). Mengembalikan objek api: value, setValue, clear, setCount, focus.
   function field(cfg) {
     pasangCss();
     cfg = cfg || {};
@@ -134,14 +142,17 @@
     const btn = wrap.querySelector('.as-clear');
     const fld = wrap.querySelector('.as-field');
     const meta = wrap.querySelector('.as-count');
+    // Tampilkan keterangan jumlah hasil (mis. "3 dari 20") di dalam kolom cari.
     const setMeta = (t, judul) => { meta.textContent = t || ''; meta.title = judul || ''; fld.classList.toggle('has-count', !!t); };
 
+    // timer = penunda debounce; sedangKomposisi = true saat mengetik dengan IME (agar tidak mencari di tengah komposisi); terakhir = kata kunci terakhir yang diberitahukan.
     let timer = null;
     let sedangKomposisi = false;
     let terakhir = '';
 
     const nilai = () => input.value.trim();
     const sinkron = () => { btn.hidden = input.value === ''; };
+    // Panggil onChange hanya bila kata kunci benar-benar berubah.
     const kabari = () => {
       const q = nilai();
       if (q === terakhir) { return; }
@@ -150,6 +161,7 @@
       if (cfg.onChange) { cfg.onChange(q, api); }
     };
 
+    // Saat mengetik: tampilkan/sembunyikan tombol hapus lalu jalankan pencarian setelah jeda (debounce 180 ms; langsung bila kolom dikosongkan).
     input.addEventListener('input', () => {
       sinkron();
       if (sedangKomposisi) { return; }
@@ -158,14 +170,17 @@
     });
     input.addEventListener('compositionstart', () => { sedangKomposisi = true; });
     input.addEventListener('compositionend', () => { sedangKomposisi = false; input.dispatchEvent(new Event('input')); });
+    // Tombol Escape mengosongkan kolom cari (bila ada isinya).
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && input.value !== '') { e.preventDefault(); e.stopPropagation(); api.clear(); }
     });
     btn.addEventListener('click', () => { api.clear(); input.focus(); });
 
+    // Objek yang dikembalikan untuk mengendalikan kolom cari dari luar.
     const api = {
       id, el: wrap, input,
       get value() { return nilai(); },
+      // Isi kata kunci dari kode; "silent" = tanpa memanggil onChange.
       setValue(q, silent) {
         input.value = q || '';
         sinkron();
@@ -175,6 +190,7 @@
       },
       clear(silent) { api.setValue('', silent); },
       focus() { input.focus(); },
+      // Tampilkan "N dari M" hanya saat sedang mencari.
       setCount(tampil, total) {
         setMeta(nilai() ? `${tampil} dari ${total}` : '', `${tampil} dari ${total} data cocok`);
       }
@@ -187,6 +203,7 @@
   }
 
   /* Pasang kolom cari sekali di host; panggilan berikutnya memakai ulang kolom yang sama (nilai tetap terjaga). */
+  // Pasang kolom cari sekali di host; panggilan berikutnya memakai kembali kolom yang sama.
   function pastikan(hostSel, cfg) {
     const host = typeof hostSel === 'string' ? document.querySelector(hostSel) : hostSel;
     if (!host) { return null; }
@@ -197,6 +214,7 @@
   }
 
   /* ---------- Pesan kosong seragam ---------- */
+  // HTML pesan kosong: pesan bawaan bila tidak sedang mencari; bila sedang mencari tampil "Data tidak ditemukan" + kata kunci + tombol Hapus pencarian.
   function emptyHtml(f, bawaan, catatan) {
     const q = f && f.value;
     if (!q) { return `<div class="as-empty">${E(bawaan || 'Belum ada data.')}</div>`; }
@@ -204,11 +222,13 @@
   }
   const emptyBlock = (f, bawaan, catatan) => emptyHtml(f, bawaan, catatan);
   // Baris tabel: bila ada kata kunci -> pesan seragam; bila tidak -> pesan bawaan halaman
+  // Baris tabel untuk pesan kosong (colspan sesuai jumlah kolom).
   function emptyRow(kolom, f, bawaan, catatan) {
     if (f && f.value) { return `<tr><td colspan="${kolom}" style="padding:0">${emptyHtml(f, '', catatan)}</td></tr>`; }
     return `<tr><td colspan="${kolom}" style="text-align:center;color:#94A3B8">${E(bawaan || 'Belum ada data.')}</td></tr>`;
   }
 
+  // Klik tombol "Hapus pencarian" di pesan kosong (delegasi).
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-as-clear]');
     if (!b) { return; }

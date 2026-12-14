@@ -13,19 +13,23 @@
      - User BISA ganti password (validasi sandi lama, sandi baru, konfirmasi)
      - User BISA update nomor kontak/WhatsApp
   ------------------------------------------------------------------- */
+  // Modal Profil & Pengaturan Akun (foto, nomor kontak, ganti kata sandi). "opener" = tombol pemicu yang diberi fokus kembali saat modal ditutup.
   function profileEditor(userOverride, opener) {
     const esc = UI.esc;
+    // Pakai pengguna yang diberikan, atau pengguna yang sedang login; bila tidak ada, kembalikan editor kosong.
     const user = userOverride || (global.Auth ? global.Auth.current() : null);
     if (!user) return { open: () => {} };
 
     const email = user.email || '';
     const org = user.organisasi && user.organisasi.nama_organisasi;
+    // Foto dan nomor HP saat ini (foto dari server, nomor HP dari sessionStorage).
     const currentPhoto = global.Auth ? Auth.getPhoto(email) : null;
     const currentPhone = global.Auth ? Auth.getPhone(email) : '';
 
     const overlay = document.createElement('div');
     overlay.className = 'overlay profile-overlay';
 
+    // HTML avatar: foto bila ada, jika tidak ikon siluet bawaan.
     function renderAvatarHtml(photoUrl) {
       if (photoUrl) {
         return `<img src="${photoUrl}" alt="Foto Profil" class="pf-avatar-img-tag">`;
@@ -33,6 +37,7 @@
       return `<svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="38" r="20" fill="none" stroke="#2563EB" stroke-width="6"/><path d="M15 90c4-22 18-32 35-32s31 10 35 32" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round"/></svg>`;
     }
 
+    // Template HTML modal profil: kartu pengguna, tab Data Identitas (nama terkunci/readonly, kontak bisa diubah), dan tab Keamanan (form ganti sandi).
     overlay.innerHTML = `
       <div class="profile-card profile-settings-dashboard" role="dialog" aria-modal="true" aria-labelledby="pf-title">
         <div class="pf-header">
@@ -150,7 +155,9 @@
 
     document.body.appendChild(overlay);
 
+    // Pintasan pencarian elemen di dalam overlay profil.
     const $ = (sel) => overlay.querySelector(sel);
+    // Tutup modal profil, lepas listener Escape, dan kembalikan fokus ke tombol pemicu.
     const close = () => {
       overlay.classList.remove('open');
       document.removeEventListener('keydown', onKey);
@@ -158,6 +165,7 @@
     };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
 
+    // Fitur geser (drag) modal lewat area judul; dinonaktifkan di layar kecil/sentuh dan saat menekan tombol tutup.
     // Geser modal lewat area judul
     const card = overlay.querySelector('.profile-card');
     let dx = 0, dy = 0;
@@ -169,6 +177,7 @@
       const move = (ev) => {
         const r = card.getBoundingClientRect();
         const nx = ev.clientX - sx, ny = ev.clientY - sy;
+        // Posisi dibatasi agar judul modal tetap terlihat di dalam layar.
         // jaga agar judul tetap terlihat di dalam layar
         const curX = r.left - dx, curY = r.top - dy;
         dx = Math.min(Math.max(nx, 40 - r.width - curX + 0), window.innerWidth - 40 - curX);
@@ -180,6 +189,7 @@
       document.addEventListener('pointerup', up);
     });
 
+    // Buka modal; parameter tab (mis. "security") langsung membuka tab tersebut. Posisi digeser dikembalikan ke tengah.
     function open(tab) {
       if (tab) { const tb = overlay.querySelector(`.pf-tab-btn[data-tab="${tab}"]`); if (tb) tb.click(); }
       dx = 0; dy = 0; card.style.animation = ''; card.style.transform = ''; card.style.width = ''; card.style.height = '';
@@ -188,10 +198,12 @@
     }
 
     // Event Tutup
+    // Event tutup: tombol X atau klik di luar kartu.
     $('#pf-close-btn').onclick = close;
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
 
     // Event Tab
+    // Event tab: pindah antara tab Data Identitas dan Keamanan.
     overlay.querySelectorAll('.pf-tab-btn').forEach((btn) => {
       btn.onclick = () => {
         overlay.querySelectorAll('.pf-tab-btn').forEach((b) => b.classList.remove('active'));
@@ -207,6 +219,7 @@
     const fileInput = $('#pf-file-input');
     const avatarBox = $('#pf-avatar-preview');
 
+    // Perbarui tampilan avatar di modal sekaligus di semua avatar halaman (header/topbar).
     function syncAvatarEverywhere(photoUrl) {
       avatarBox.innerHTML = renderAvatarHtml(photoUrl);
       document.querySelectorAll('.avatar, #header-avatar').forEach((el) => {
@@ -219,18 +232,22 @@
     }
 
     $('#btn-trigger-upload').onclick = () => fileInput.click();
+    // Event pilih foto baru, dengan validasi sebelum diunggah.
     fileInput.onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      // Validasi tipe: berkas harus gambar. Pesan: "Berkas harus berupa gambar (JPG, PNG, atau WEBP)!"
       if (!file.type.startsWith('image/')) {
         UI.toast('Berkas harus berupa gambar (JPG, PNG, atau WEBP)!', 'bad');
         return;
       }
+      // Validasi ukuran: maksimal 2 MB. Pesan: "Ukuran foto maksimal 2MB!"
       if (file.size > 2 * 1024 * 1024) {
         UI.toast('Ukuran foto maksimal 2MB!', 'bad');
         return;
       }
       UI.toast('Mengunggah foto...', 'ok');
+      // Unggah ke server; bila berhasil, avatar diperbarui di semua tempat.
       Auth.uploadPhoto(file).then((res) => {
         fileInput.value = '';
         if (!res.ok) {
@@ -243,6 +260,7 @@
     };
 
     // Event Hapus Foto
+    // Event hapus foto: kembali ke avatar bawaan setelah server berhasil menghapus.
     $('#btn-remove-photo').onclick = () => {
       Auth.removePhoto().then((res) => {
         if (!res.ok) {
@@ -255,6 +273,7 @@
     };
 
     // Event Simpan Nomor HP
+    // Event simpan nomor kontak (tersimpan di browser saja, tidak memakai validasi format).
     $('#btn-save-phone').onclick = () => {
       const phone = $('#pf-input-phone').value.trim();
       Auth.setPhone(email, phone);
@@ -265,6 +284,7 @@
     const pwdForm = $('#pf-pwd-form');
     const pwdAlert = $('#pf-pwd-alert');
 
+    // Submit form ganti kata sandi.
     pwdForm.onsubmit = (e) => {
       e.preventDefault();
       pwdAlert.style.display = 'none';
@@ -273,6 +293,7 @@
       const newPwd = $('#pf-new-pwd').value;
       const confPwd = $('#pf-conf-pwd').value;
 
+      // Validasi 1: sandi baru dan konfirmasi harus sama. Pesan: "Konfirmasi kata sandi baru tidak cocok!"
       if (newPwd !== confPwd) {
         pwdAlert.textContent = 'Konfirmasi kata sandi baru tidak cocok!';
         pwdAlert.className = 'pf-alert-box pf-alert-bad';
@@ -280,6 +301,7 @@
         return;
       }
 
+      // Validasi 2 dan seterusnya dilakukan di Auth.changePassword: aturan kekuatan sandi dan sandi baru tidak boleh sama dengan yang lama; hasil akhir dari server.
       Auth.changePassword(email, oldPwd, newPwd).then((res) => {
         if (!res.ok) {
           pwdAlert.textContent = res.message;
@@ -287,6 +309,7 @@
           pwdAlert.style.display = 'block';
           return;
         }
+        // Berhasil: kosongkan semua kolom sandi dan tampilkan pesan sukses.
         $('#pf-old-pwd').value = '';
         $('#pf-new-pwd').value = '';
         $('#pf-conf-pwd').value = '';
@@ -302,8 +325,10 @@
 
 
   /* ---------- Kontak bantuan: Gmail (app/web) & WhatsApp dengan template ---------- */
+  // Kontak bantuan (email dan WhatsApp admin). Ubah di sini bila kontak resmi berganti.
   // UBAH DI SINI saat alamat/nomor resmi sudah ada.
   const HELP_CONTACT = { email: 'admin@arena.ac.id', wa: '6285714410705' };   // wa: format internasional (62...), tanpa 0 / + / spasi
+  // Daftar jenis kendala pada menu Bantuan; dipakai untuk mengisi template pesan otomatis.
   const HELP_CATEGORIES = [
     { label: 'Tidak bisa masuk / lupa kata sandi', short: 'Kendala Login' },
     { label: 'Status pengajuan tidak berubah', short: 'Status Pengajuan' },
@@ -313,6 +338,7 @@
     { label: 'Kendala lainnya', short: 'Lainnya' },
   ];
 
+  // Susun identitas pengguna (nama, email, peran) untuk dimasukkan ke template pesan bantuan.
   function helpIdentity(user) {
     const meta = user.roleMeta || {};
     const org = user.organisasi && (user.organisasi.nama_organisasi || user.organisasi.nama);
@@ -324,6 +350,7 @@
     return { nama: user.nama_profil || user.nama || '-', email: user.email || '-', peran, role: meta.label || user.role || 'Pengguna' };
   }
 
+  // Template pesan bantuan untuk email (subjek + isi) dan WhatsApp, sudah terisi identitas dan jenis kendala.
   function helpTemplates(user, cat) {
     const id = helpIdentity(user);
     const subject = '[ARENA] ' + cat.short + ' - ' + id.role + ' - ' + id.nama;
@@ -348,6 +375,7 @@
     return { subject, email, wa };
   }
 
+  // Buat URL pembuka Gmail: versi web, aplikasi Android (intent), dan aplikasi iOS.
   function gmailUrls(to, su, body) {
     const q = 'to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(body);
     const mq = 'subject=' + encodeURIComponent(su) + '&body=' + encodeURIComponent(body);
@@ -361,6 +389,7 @@
     };
   }
 
+  // Buka email bantuan sesuai perangkat: Android -> aplikasi Gmail, iOS -> aplikasi Gmail (cadangan web bila tidak terpasang), desktop -> Gmail web.
   function openHelpEmail(user, cat) {
     const t = helpTemplates(user, cat), u = gmailUrls(HELP_CONTACT.email, t.subject, t.email);
     const ua = navigator.userAgent || '';
@@ -379,29 +408,35 @@
     return u.web;
   }
 
+  // Buat link WhatsApp (wa.me) dengan teks pesan bantuan yang sudah terisi.
   function helpWaUrl(user, cat) {
     return 'https://wa.me/' + HELP_CONTACT.wa + '?text=' + encodeURIComponent(helpTemplates(user, cat).wa);
   }
 
   /* Ikon Keluar: SATU sumber untuk sidebar kiri & dropdown profil (kotak + panah keluar ke kanan) */
+  // Ikon-ikon SVG yang dipakai ulang (keluar, mode gelap, avatar bawaan).
   const LOGOUT_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
   const MOON_ICON = '<svg class="tb-theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
   const AVATAR_DEFAULT = '<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="15" r="6" fill="none" stroke="#2563EB" stroke-width="2.5"/><path d="M8 33c1.5-6.5 6.5-10 12-10s10.5 3.5 12 10" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/></svg>';
 
   /* Topbar ala SIAKAD: breadcrumb di kiri, menu akun (profil, ganti password, keluar) di kanan */
+  // Pasang topbar: breadcrumb di kiri, menu akun (profil, ganti password, mode gelap, keluar) di kanan.
   function mountTopbar(user, { roleLabel } = {}) {
     const host = document.querySelector('.main');
+    // Cegah topbar dipasang dua kali.
     if (!host || host.querySelector('.app-topbar')) return;
     const esc = UI.esc;
     const org = user.organisasi && user.organisasi.nama_organisasi;
     const isMhs = user.role === 'Mahasiswa' && org;
+    // Mahasiswa menampilkan nama organisasi sebagai judul dan nama pengguna sebagai sub; role lain menampilkan nama dan perannya.
     const nama = isMhs ? org.split(' - ')[0] : (user.nama_profil || user.nama);
     const sub = isMhs ? user.nama : (roleLabel || user.role || '');
     const photo = global.Auth && Auth.getPhoto ? Auth.getPhoto(user.email || '') : null;
     const avatar = photo ? `<img src="${photo}" alt="" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">` : AVATAR_DEFAULT;
     const pageTitle = document.getElementById('page-title');
 
+    // Cek apakah tema gelap sedang aktif (untuk status toggle Mode Gelap).
     const isDark = !!(global.ArenaTheme && ArenaTheme.get() === 'dark');
 
     const bar = document.createElement('header');
@@ -427,11 +462,14 @@
     const btn = bar.querySelector('#tb-profile');
     const acc = bar.querySelector('.tb-account');
     const editor = profileEditor(user, btn);
+    // Buka/tutup menu akun sekaligus memperbarui atribut aksesibilitas aria-expanded.
     const setOpen = (v) => { acc.classList.toggle('open', v); btn.setAttribute('aria-expanded', v ? 'true' : 'false'); };
 
+    // Event menu akun: klik profil membuka/menutup; klik di luar atau tekan Escape menutup.
     btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!acc.classList.contains('open')); });
     document.addEventListener('click', (e) => { if (!acc.contains(e.target)) setOpen(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && acc.classList.contains('open')) { setOpen(false); btn.focus(); } });
+    // Event klik item menu akun: tema, profil, ganti password (membuka tab Keamanan), atau keluar.
     bar.querySelector('.tb-menu').addEventListener('click', (e) => {
       const it = e.target.closest('.tb-item');
       if (!it) return;
@@ -445,8 +483,10 @@
       else if (it.dataset.tb === 'sandi') editor.open('security');
       else { Auth.logout(); window.location.href = '../login.html'; }
     });
+    // Event kustom untuk membuka modal profil dari bagian lain halaman.
     document.addEventListener('arena:open-profile', () => editor.open());
 
+    // Sinkronkan status toggle Mode Gelap dengan tema aktif saat tema berubah.
     // Jaga status toggle Mode Gelap tetap sesuai tema aktif
     const themeItem = bar.querySelector('.tb-theme');
     const syncTheme = () => {
@@ -456,19 +496,23 @@
     document.addEventListener('arena:theme', syncTheme);
     syncTheme();
 
+    // Judul breadcrumb mengikuti perubahan judul halaman secara otomatis (MutationObserver).
     if (pageTitle) {
       const crumb = bar.querySelector('#crumb-page');
       new MutationObserver(() => { crumb.textContent = pageTitle.textContent; }).observe(pageTitle, { childList: true, characterData: true, subtree: true });
     }
   }
 
+  // Fungsi utama: bangun sidebar, header, dan area konten sesuai role pengguna, lalu mengembalikan {user, show}.
   function mount({ title, profile = true }) {
     const user = Auth.current();
+    // Penjaga halaman: belum login -> arahkan ke halaman login.
     if (!user) {
       window.location.replace('../login.html');
       return;
     }
 
+    // Tentukan metadata role (label, menu sidebar, halaman utama); bila tidak ditemukan, pilih cadangan berdasarkan nama role.
     let meta = (user.role === 'Approver' && user.roleMeta) || (global.Auth && Auth.ROLES && Auth.ROLES[user.role]) || user.roleMeta;
     if (!meta) {
       if (user.role === 'Approver' || ['Presiden BEM', 'DosPem', 'Kajur', 'Wadir'].includes(user.role)) {
@@ -522,13 +566,16 @@
     const display = (user.role === 'Mahasiswa' && org) ? org.split(' - ')[0] : user.nama;
     const email = user.email || '';
 
+    // Teks sub-judul halaman: approver menampilkan jabatan, lainnya menampilkan "Masuk sebagai <peran>".
     const sub = (meta.tahap
       ? `Masuk Sebagai Approver - <span class="tahap">Tahap</span> : <b>${esc(meta.label)}</b>`
       : `Masuk sebagai ${esc(meta.sub)}`) + (profile && display === user.nama ? '' : ` &middot; ${esc(user.nama)}`);
 
+    // Tombol menu sidebar; item pertama aktif secara default.
     const menu = meta.menu.map((m, i) =>
       `<button class="menu-item ${i === 0 ? 'active' : ''}" data-menu="${m.key}">${esc(m.label)}</button>`).join('');
 
+    // Tombol Bantuan hanya untuk non-admin (admin tidak memiliki halaman Bantuan).
     const isAdmin = user.role === 'Admin' || user.role === 'AdminTU';
     const help = !isAdmin
       ? '<button type="button" class="help" id="btn-bantuan" title="Pusat Bantuan & Tanya Jawab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Bantuan</span></button>'
@@ -536,6 +583,8 @@
 
 
 
+    // HTML halaman Pusat Bantuan (hanya non-admin): panduan per peran, FAQ akordeon, dan kotak kontak helpdesk.
+    // Isi FAQ menjelaskan: bentrok jadwal, lama proses, revisi proposal, verifikasi satpam, format berkas, multi-tempat, dan ganti sandi/foto.
     const bantuanSectionHtml = !isAdmin ? `
       <section class="view" data-view="bantuan" style="display:none;">
         <button type="button" class="bantuan-btn-back" id="btn-back-from-bantuan">
@@ -679,6 +728,7 @@
       </section>
     ` : '';
 
+    // Ganti isi halaman: konten asli dibungkus ke dalam kerangka aplikasi (sidebar + header + konten).
     const shell = document.getElementById('app');
     const content = shell.innerHTML;
     shell.className = 'app';
@@ -699,6 +749,7 @@
         ${bantuanSectionHtml}
       </main>`;
 
+    // Ganti tampilan (view) saat menu diklik.
     // Ganti section saat menu diklik
     const views = shell.querySelectorAll('.view');
     const btnBantuan = document.getElementById('btn-bantuan');
@@ -706,7 +757,9 @@
     const elPageTitle = document.getElementById('page-title');
     const elPageSub = document.getElementById('page-sub');
 
+    // Tampilkan satu view berdasarkan kunci menu; view lain disembunyikan, judul halaman diperbarui, dan event "arena:view" dikirim agar halaman memuat datanya.
     function show(key) {
+      // Kasus khusus view "bantuan" (bukan bagian menu role).
       if (key === 'bantuan') {
         shell.querySelectorAll('.menu-item').forEach((b) => b.classList.remove('active'));
         if (btnBantuan) btnBantuan.classList.add('active');
@@ -734,10 +787,12 @@
       document.dispatchEvent(new CustomEvent('arena:view', { detail: key }));
     }
 
+    // Event klik menu sidebar dan tombol Bantuan/Kembali.
     shell.querySelectorAll('.menu-item').forEach((b) => { b.onclick = () => show(b.dataset.menu); });
     if (btnBantuan) btnBantuan.onclick = () => show('bantuan');
     if (btnBackBantuan) btnBackBantuan.onclick = () => show(meta.menu[0].key);
 
+    // Tombol kontak Bantuan: email (Gmail) dan WhatsApp, memakai jenis kendala yang dipilih di dropdown.
     // Tombol kontak Bantuan (Gmail / WhatsApp)
     const selKat = document.getElementById('bantuan-kategori');
     const curCat = () => HELP_CATEGORIES[Number(selKat && selKat.value) || 0];
@@ -746,6 +801,7 @@
     if (btnMail) btnMail.onclick = () => { global.__lastHelpUrl = openHelpEmail(user, curCat()); };
     if (btnWa) btnWa.onclick = () => { global.__lastHelpUrl = helpWaUrl(user, curCat()); window.open(global.__lastHelpUrl, '_blank', 'noopener'); };
 
+    // FAQ akordeon: klik pertanyaan membuka jawabannya dan menutup yang lain.
     // Interaktivitas Q&A di dalam Bantuan
     const qaItems = shell.querySelectorAll('.bantuan-qa-item');
     qaItems.forEach((item) => {
@@ -759,6 +815,7 @@
       }
     });
 
+    // Pencarian FAQ: sembunyikan item yang teksnya tidak memuat kata kunci.
     const searchInput = document.getElementById('qa-search-input');
     if (searchInput) {
       searchInput.oninput = () => {
@@ -770,13 +827,16 @@
       };
     }
 
+    // Tampilkan menu pertama saat halaman dimuat, lalu pasang topbar (bila profile = true).
     show(meta.menu[0].key);
 
     if (profile) mountTopbar(user, { roleLabel: meta.label });
 
+    // Tombol Keluar: hapus sesi lalu kembali ke halaman login.
     document.getElementById('btn-logout').onclick = () => { Auth.logout(); window.location.href = '../login.html'; };
     return { user, show };
   }
 
+  // Fungsi yang dibuka ke halaman lain lewat objek global Shell.
   global.Shell = { mount, mountTopbar, profileEditor, LOGOUT_ICON };
 })(window);

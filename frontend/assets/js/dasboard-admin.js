@@ -15,33 +15,43 @@
 (function () {
   'use strict';
 
+  // Penjaga halaman: hanya role AdminTU yang boleh membuka halaman ini.
   const user = Auth.requireRole(['AdminTU']);
   if (!user) return;
+  // Pasang kerangka halaman (sidebar, header) untuk Admin.
   Shell.mount({ title: 'Kelola Gedung & Laporan' });
 
   const esc = UI.esc;
   const $ = (id) => document.getElementById(id);
+  // State halaman: data dashboard, daftar gedung, dan jadwal acara yang disetujui.
   const state = { dash: null, gedung: [], jadwal: [] };
+  // State filter tabel Managemen Ruang: tempat, ruang (gedung) tertentu, dan status.
   const filter = { tempat: 'Semua Tempat', ruang: null, status: 'Semua Status' };
   const STATUS_FILTER = ['Semua Status', 'Aktif', 'Tidak aktif'];
+  // Label status gedung untuk tampilan: "Aktif" atau "Tidak aktif".
   const opLabel = (g) => (g.status_operasional === 'Aktif' ? 'Aktif' : 'Tidak aktif');
+  // suratAktif = pengajuan yang suratnya sedang dibuka; gedungAktif = gedung yang sedang dikelola di modal.
   let suratAktif = null, gedungAktif = null;
 
   /* ---------- Muat semua data (paralel) lalu render ---------- */
+  // Muat dashboard, daftar gedung, dan jadwal secara paralel, lalu tampilkan semuanya.
   async function load() {
     const [dash, ged, jad] = await Promise.all([API.dashboardAdmin(), API.getGedung(), API.getJadwalGlobal()]);
+    // Bila dashboard gagal dimuat, tampilkan pesan error dan hentikan.
     if (dash.status !== 'success') { UI.toast(dash.message, 'bad'); return; }
     Object.assign(state, { dash, gedung: ged.data || [], jadwal: jad.data || [] });
     renderRuang(); renderPengajuan(); mountFilters();
   }
 
   // Aktivitas: ada kegiatan disetujui yang sedang berlangsung (hari ini, jam sekarang di antara jam mulai-selesai)?
+  // Cek apakah ada kegiatan disetujui yang sedang berlangsung di gedung ini (hari ini dan jam sekarang berada di antara jam mulai-selesai).
   function kegiatanBerlangsung(g) {
     const now = new Date(), hari = DATA.util.ymd(now), jam = now.toTimeString().slice(0, 8);
     return state.jadwal.find((j) => j.nama_gedung === g.nama_gedung && j.tgl_acara === hari && j.jam_mulai <= jam && jam < j.jam_selesai) || null;
   }
 
   /* ---------- Managemen Ruang (halaman Dashboard) ---------- */
+  // Baris tabel yang lolos filter tempat, ruang, dan status.
   function ruangRows() {
     return state.gedung.filter((g) => (filter.tempat === 'Semua Tempat' || g.lokasi === filter.tempat)
                                    && (!filter.ruang || g.nama_gedung === filter.ruang)
@@ -50,7 +60,9 @@
   const btnKelola = (g) => `<button class="btn btn-sm" data-gedung="${esc(g.id_gedung)}">Kelola</button>`;
 
   // Tabel Managemen Ruang: Ruang | Tempat/Gedung | Status | Aktivitas | Kelola  
+  // Susun HTML tabel Managemen Ruang: Ruang | Tempat/Gedung | Status | Aktivitas | tombol Kelola.
   function ruangTable(rows, lebar) {
+    // Penanda aktivitas: "Sedang ada Kegiatan" bila ada kegiatan berlangsung, selain itu "Tidak ada kegiatan".
     const aktivitas = (g) => {
       const k = kegiatanBerlangsung(g);
       return k ? `<span class="pill sibuk" title="${esc(k.nama_acara)}">Sedang ada Kegiatan</span>` : '<span class="pill kosong">Tidak ada kegiatan</span>';
@@ -68,6 +80,7 @@
   }
 
   /* ---------- Dropdown bertingkat: Tempat (lokasi) -> Ruang (gedung) muncul di samping saat di-hover ---------- */
+  // Dropdown bertingkat: pilih Tempat (lokasi), submenu Ruang (gedung) muncul saat di-hover; di layar sentuh ketuk 1x membuka submenu, ketuk 2x memilih tempat.
   function dropdownTree({ items, value, onSelect }) {
     const el = document.createElement('div');
     el.className = 'dropdown';
@@ -104,6 +117,7 @@
   }
 
   /* ---------- Filter - dibuat ulang di tiap slot agar pilihan selalu sinkron ---------- */
+  // Pasang dropdown filter (tempat/ruang dan status) di setiap slot; dibuat ulang tiap berubah agar pilihan selalu sinkron.
   function mountFilters() {
     const tempat = [...new Set(state.gedung.map((g) => g.lokasi))];
     const items = [{ label: 'Semua Tempat', children: [] },
@@ -120,6 +134,7 @@
   }
 
   /* ---------- Pengajuan (disetujui penuh, siap diterbitkan suratnya) ---------- */
+  // Tampilkan tabel pengajuan yang sudah disetujui penuh; tombolnya "Lihat Surat" bila surat sudah terbit, atau "Terbitkan Surat" bila belum.
   function renderPengajuan() {
     $('tbl-pengajuan').innerHTML = '<thead><tr><th>Ruang</th><th>Tempat/Gedung</th><th>Tanggal</th><th>Peminjam</th><th></th></tr></thead><tbody>'
       + (state.jadwal.map((j) => `<tr><td>${esc(j.nama_gedung)}</td><td>${esc(j.lokasi || '-')}</td><td>${esc(UI.fmtTgl(j.tgl_acara))}</td>
@@ -131,11 +146,13 @@
   }
 
   /* ---------- Klik: Kelola / Terbitkan Surat ---------- */
+  // Event klik (delegasi): tombol Kelola membuka modal konfirmasi aktif/nonaktif gedung, tombol surat membuka panel surat.
   document.addEventListener('click', (e) => {
     const gd = e.target.closest('[data-gedung]'), sr = e.target.closest('[data-surat]');
     if (gd) {
       gedungAktif = state.gedung.find((g) => g.id_gedung === gd.dataset.gedung);
       if (!gedungAktif) return;
+      // Status baru adalah kebalikan dari status gedung saat ini; teks modal menyesuaikan.
       const baru = gedungAktif.status_operasional === 'Aktif' ? 'Nonaktif' : 'Aktif';
       gedungAktif.baru = baru;
       $('gd-title').textContent = `${baru === 'Aktif' ? 'Aktifkan' : 'Nonaktifkan'} ${gedungAktif.nama_gedung}?`;
@@ -147,6 +164,7 @@
     }
     if (sr) openSurat(sr.dataset.surat);
   });
+  // Konfirmasi ubah status gedung: kirim ke server, tutup modal, tampilkan hasilnya, dan muat ulang data bila sukses.
   $('btn-gd-ok').onclick = async () => {
     const res = await API.updateStatusGedung({ id_gedung: gedungAktif.id_gedung, status_operasional: gedungAktif.baru });
     UI.modal.close('m-gedung');
@@ -155,6 +173,7 @@
   };
 
   /* Panel surat menutupi isi kartu "Pengajuan Gedung" (di bawah judul), bukan kotak kecil di tengah layar */
+  // Posisikan panel surat menutupi kartu "Pengajuan Gedung" (hanya di layar lebar ≥ 901px).
   function posisiPanelSurat() {
     const m = $('m-surat').querySelector('.modal'), kartu = $('tbl-pengajuan').closest('.card');
     if (!window.matchMedia('(min-width: 901px)').matches) { m.style.cssText = ''; return; }
@@ -164,9 +183,11 @@
     m.style.top = (r.top + 29) + 'px';
     m.style.bottom = Math.max(0, window.innerHeight - r.bottom) + 'px';
   }
+  // Hitung ulang posisi panel surat saat ukuran jendela berubah.
   window.addEventListener('resize', () => { if ($('m-surat').classList.contains('open')) posisiPanelSurat(); });
 
   /* ---------- Surat izin + QR ---------- */
+  // Buka panel surat izin: tampilkan info kegiatan, QR code, dan catatan sesuai surat sudah terbit atau masih pratinjau.
   function openSurat(id) {
     suratAktif = state.jadwal.find((j) => j.id_reservasi === id);
     if (!suratAktif) return;
@@ -181,10 +202,12 @@
     $('surat-note').textContent = terbit
       ? 'Surat sudah diterbitkan. QR mengarah ke halaman verifikasi yang menampilkan status keabsahan dokumen. Stempel basah tetap diproses secara fisik.'
       : 'Pratinjau. Setelah diterbitkan, jadwal dikunci dan QR tersimpan di data pengajuan. QR mengarah ke halaman verifikasi status; stempel basah tetap diproses secara fisik.';
+    // Tombol "Terbitkan" disembunyikan bila surat sudah terbit.
     $('btn-terbit').style.display = terbit ? 'none' : '';
     posisiPanelSurat();
     UI.modal.open('m-surat');
   }
+  // Terbitkan surat: kirim ke server; bila berhasil, data dimuat ulang (jadwal dikunci dan QR tersimpan).
   $('btn-terbit').onclick = async () => {
     const res = await API.terbitkanSurat(suratAktif.id_reservasi);
     UI.modal.close('m-surat');
@@ -192,9 +215,11 @@
     if (res.status === 'success') load();
   };
 
+  // Tutup modal lewat klik area gelap di luar panel atau tombol Esc.
   /* Tutup modal dengan klik area gelap di luar panel atau tombol Esc */
   ['m-surat', 'm-gedung'].forEach((id) => $(id).addEventListener('mousedown', (e) => { if (e.target === $(id)) UI.modal.close(id); }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['m-surat', 'm-gedung'].forEach((id) => UI.modal.close(id)); });
 
+  // Muat data saat halaman dibuka.
   load();
 })();

@@ -8,6 +8,7 @@
   'use strict';
 
   /* Ripple: efek gelombang di titik klik pada semua .btn (event delegation) */
+  // Efek ripple: dibuat elemen lingkaran di titik klik tombol .btn lalu dihapus setelah 0,6 detik.
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.btn');
     if (!btn) return;
@@ -20,6 +21,7 @@
   });
 
   /* Toast: notifikasi kecil pojok kanan bawah. type: '' | 'ok' | 'bad' */
+  // Munculkan toast; hilang otomatis setelah ±3 detik. Teks dipasang lewat textContent (aman dari HTML).
   function toast(msg, type = '') {
     let wrap = document.querySelector('.toast-wrap');
     if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; document.body.appendChild(wrap); }
@@ -30,15 +32,18 @@
   }
 
   /* Pindah halaman dengan fade-out (lebih halus dari location.href langsung) */
+  // Pindah halaman dengan efek fade-out singkat.
   function go(url) {
     document.body.classList.add('leaving');
     setTimeout(() => { global.location.href = url; }, 250);
   }
 
   /* Escape teks sebelum disisipkan ke innerHTML (nama acara dll. berasal dari input pengguna) */
+  // Escape karakter HTML (& < > " ') agar teks aman disisipkan ke innerHTML (mencegah XSS).
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* Dropdown custom. items: ['A','B'], onSelect(value). Mengembalikan elemen .dropdown */
+  // Buat dropdown kustom: tombol + daftar item; klik item memperbarui teks tombol dan memanggil onSelect.
   function dropdown({ label, items, onSelect, value }) {
     const el = document.createElement('div');
     el.className = 'dropdown';
@@ -53,12 +58,14 @@
       };
       ul.appendChild(li);
     });
+    // Klik tombol membuka/menutup menu dan menutup dropdown lain yang terbuka.
     btn.onclick = (e) => { e.stopPropagation(); document.querySelectorAll('.dropdown.open').forEach((d) => d !== el && d.classList.remove('open')); el.classList.toggle('open'); };
     return el;
   }
   document.addEventListener('click', () => document.querySelectorAll('.dropdown.open').forEach((d) => d.classList.remove('open'))); // klik luar = tutup
 
   /* Modal: buka/tutup overlay berdasarkan id */
+  // Buka/tutup modal dengan menambah/menghapus class "open".
   const modal = {
     open(id) { document.getElementById(id).classList.add('open'); },
     close(id) { document.getElementById(id).classList.remove('open'); },
@@ -67,6 +74,7 @@
   /* ---------- Modal Detail Jadwal (dipakai kalender Mahasiswa & Satpam) ----------
      Markup modal dibuat otomatis saat pertama dipakai, jadi halaman tidak perlu menyalin HTML-nya.
      detail = { judul: 'Nama Acara', rows: [['Label', '<html aman>'], ...] } */
+  // Tampilkan modal detail jadwal; elemen modal dibuat sekali lalu dipakai ulang. Tutup lewat tombol, klik di luar, atau tombol Esc.
   function bukaDetailJadwal(detail) {
     let ov = document.getElementById('m-jadwal');
     if (!ov) {
@@ -90,6 +98,7 @@
 
   /* Delegasi klik/Enter pada badge jadwal (.badge[data-jadwal="<index>"]) di dalam elemen kalender.
      ambil(index) mengembalikan detail untuk bukaDetailJadwal; tetap jalan walau kalender dirender ulang. */
+  // Pasang event klik/keyboard (Enter/Spasi) untuk chip jadwal di kalender; "ambil" mengembalikan detail berdasarkan indeks.
   function pasangKlikJadwal(el, ambil) {
     const buka = (e) => {
       const chip = e.target.closest('.badge[data-jadwal]');
@@ -103,6 +112,7 @@
   }
 
   /* ---------- Pemformat ---------- */
+  // Nama bulan dalam Bahasa Indonesia untuk pemformat tanggal.
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const fmtTgl = (ymd) => { if (!ymd) return '-'; const [y, m, d] = String(ymd).slice(0, 10).split('-'); return `${d} ${BULAN[+m - 1]} ${y}`; };   // 2026-11-10 -> 10 November 2026
   const fmtJam = (t) => (t ? String(t).slice(0, 5).replace(':', '.') : '-');                                                              // 08:00:00 -> 08.00
@@ -122,6 +132,7 @@
   const badge = (s) => `<span class="badge ${BADGE[s] || 'warn'}">${esc(STATUS_LABEL[s] || s)}</span>`;
 
   /* Status acara terhadap waktu sekarang (untuk dashboard Satpam) */
+  // Hitung status acara dari waktu sekarang: Akan Datang, Sedang Berlangsung, atau Selesai (mendukung acara multi-hari).
   function statusAcara(j) {
     const now = new Date();
     const start = new Date(`${j.tgl_mulai || j.tgl_acara}T${String(j.jam_mulai).slice(0, 5)}:00`);
@@ -131,18 +142,22 @@
 
   /* Penelusur tahap approval dari tahap_ke/total_tahap + status_akhir.
      done = sudah lewat, now = sedang di tahap ini, rej = ditolak di tahap ini */
+  // Buat indikator tahap persetujuan: tiap tahap diberi class done (sudah lewat), now (sedang berjalan), atau rej (ditolak di tahap ini).
   function tracker(r, labels) {
     // Jumlah & posisi tahap berasal dari backend (total_tahap, tahap_ke, nama_tahap / posisi_approval).
     // daftar_tahap = SEMUA tahap approval berurutan ([{ tahap_ke, nama_tahap }]), jadi tiap titik selalu bernama jabatan
     // (sebelum diproses, sedang diproses, maupun setelah Disetujui). "Tahap N" hanya cadangan terakhir bila daftar tidak dikirim.
     const daftar = Array.isArray(r.daftar_tahap) ? r.daftar_tahap : [];
+    // Jumlah tahap diambil dari daftar_tahap, atau total_tahap; minimal 1.
     const total = daftar.length || Number(r.total_tahap) || 1;
+    // idx = indeks tahap yang sedang berjalan (mulai dari 0).
     const idx = Math.max(0, (Number(r.tahap_ke) || 1) - 1);
     const sekarang = r.nama_tahap || r.nama_tahap_sekarang || r.posisi_approval;           // nama tahap yang sedang berjalan
     const nama = (i) => (labels && labels[i]) || (daftar[i] && daftar[i].nama_tahap)
       || (i === idx && sekarang && sekarang !== 'Selesai' ? sekarang : `Tahap ${i + 1}`);
     return '<div class="mini-steps">' + Array.from({ length: total }, (_, i) => {
       let cls = '';
+      // Disetujui: semua tahap selesai. Ditolak: tahap sebelum idx selesai, tahap idx ditandai ditolak. Selain itu: tahap sebelum idx selesai, tahap idx sedang berjalan.
       if (r.status_akhir === 'Approved') cls = 'done';
       else if (r.status_akhir === 'Rejected') cls = i < idx ? 'done' : i === idx ? 'rej' : '';
       else cls = i < idx ? 'done' : i === idx ? 'now' : '';
@@ -150,5 +165,6 @@
     }).join('') + '</div>';
   }
 
+  // Fungsi yang dibuka ke halaman lain lewat objek global UI.
   global.UI = { toast, go, dropdown, modal, bukaDetailJadwal, pasangKlikJadwal, badge, esc, fmtTgl, fmtJam, fmtRentang, fmtWaktu, statusAcara, tracker, STATUS_LABEL };
 })(window);

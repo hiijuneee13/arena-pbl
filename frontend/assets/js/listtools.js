@@ -26,6 +26,7 @@
 
   const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // CSS bilah filter dan paginasi; dipasang sekali ke <head>.
   const CSS = `
   .lt-bar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin:12px 0; }
   .lt-field { display:flex; flex-direction:column; gap:3px; flex:0 0 140px; min-width:0; }
@@ -62,12 +63,16 @@
     document.head.appendChild(st);
   }
 
+  // Buat bilah pencarian + filter (status, gedung, rentang tanggal) + tombol Reset. Mengembalikan {state, el, setTotal, search, refresh}.
   function bar(cfg) {
     pasangCss();
+    // State filter saat ini: kata kunci, status, gedung, tanggal dari/sampai, halaman aktif, dan jumlah baris per halaman.
     const state = { q: '', status: '', gedung: '', dari: '', sampai: '', page: 1, perPage: cfg.perPage || 10 };
     const wadah = document.createElement('div');
     wadah.className = 'lt-bar';
+    // true bila memakai kolom cari seragam milik AdminSearch (halaman admin).
     const seragam = !!(cfg.uniformSearch && global.AdminSearch);
+    // Pembuat <option> dropdown; opsi pertama adalah "semua".
     const opsi = (daftar, semua) => `<option value="">${E(semua)}</option>` + daftar.map((o) => `<option value="${E(o.value)}">${E(o.label)}</option>`).join('');
     wadah.innerHTML = `
       <div class="lt-field lt-grow"${seragam ? ' data-as-slot' : ''}><label>Cari</label>${seragam ? '' : `<input type="search" class="input" data-f="q" placeholder="${E(cfg.placeholder || 'Cari...')}" maxlength="100" autocomplete="off">`}</div>
@@ -80,11 +85,13 @@
     cfg.host.appendChild(wadah);
 
     let timer = null;
+    // Setiap filter berubah: halaman direset ke 1 (bila resetHalaman) lalu onChange dipanggil.
     const ubah = (resetHalaman) => {
       if (resetHalaman) { state.page = 1; }
       if (cfg.onChange) { cfg.onChange(state); }
     };
 
+    // Kolom cari seragam (hanya bila uniformSearch).
     let cari = null;     // kolom cari seragam (hanya bila cfg.uniformSearch)
     if (seragam) {
       cari = global.AdminSearch.field({
@@ -97,6 +104,7 @@
     const pager = document.createElement('div');
     if (cfg.pagerHost) { cfg.pagerHost.innerHTML = ''; cfg.pagerHost.appendChild(pager); }
 
+    // Event ketik di kolom cari biasa: tunggu 300 ms setelah berhenti mengetik, lalu terapkan.
     wadah.addEventListener('input', (e) => {
       const f = e.target.dataset.f;
       if (f !== 'q') { return; }
@@ -104,10 +112,12 @@
       clearTimeout(timer);
       timer = setTimeout(() => ubah(true), 300);
     });
+    // Event ubah dropdown status/gedung dan input tanggal.
     wadah.addEventListener('change', (e) => {
       const f = e.target.dataset.f;
       if (!f || f === 'q') { return; }
       state[f] = e.target.value;
+      // Validasi rentang tanggal: bila "Dari" lebih besar dari "Sampai", sisi lain disamakan agar hasil tidak kosong membingungkan.
       if (state.dari && state.sampai && state.dari > state.sampai) {
         // rentang terbalik: samakan sisi lain agar hasil tidak kosong membingungkan
         if (f === 'dari') { state.sampai = state.dari; wadah.querySelector('[data-f="sampai"]').value = state.sampai; }
@@ -115,6 +125,7 @@
       }
       ubah(true);
     });
+    // Tombol Reset: kosongkan semua filter dan pencarian.
     wadah.addEventListener('click', (e) => {
       if (e.target.dataset.f !== 'reset') { return; }
       state.q = state.status = state.gedung = state.dari = state.sampai = '';
@@ -123,6 +134,7 @@
       ubah(true);
     });
 
+    // Klik tombol nomor halaman / sebelumnya / berikutnya.
     pager.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-page]');
       if (!b || b.disabled) { return; }
@@ -130,6 +142,7 @@
       ubah(false);
     });
 
+    // Gambar navigasi halaman (maksimal 5 nomor sekaligus) dan keterangan "Menampilkan X-Y dari Z data".
     function setTotal(total, totalHalaman, halaman) {
       const per = state.perPage;
       const tp = totalHalaman || Math.max(1, Math.ceil(total / per));
@@ -156,12 +169,17 @@
 
   // Mode klien: saring daftar lalu potong per halaman.
   // getter: { teks(r) -> string, status(r) -> string, gedung(r) -> string, tanggal(r) -> [mulai, selesai] ("YYYY-MM-DD") }
+  // Paginasi sisi klien: saring daftar menurut kata kunci, status, gedung, dan rentang tanggal, lalu potong sesuai halaman.
   function paginate(daftar, state, getter) {
     const q = (state.q || '').toLowerCase();
     const hasil = daftar.filter((r) => {
+      // Filter kata kunci: teks gabungan harus memuat kata kunci (tanpa membedakan huruf besar/kecil).
       if (q && !String(getter.teks(r) || '').toLowerCase().includes(q)) { return false; }
+      // Filter status: harus sama persis.
       if (state.status && getter.status && getter.status(r) !== state.status) { return false; }
+      // Filter gedung: nama gedung harus memuat teks yang dipilih.
       if (state.gedung && getter.gedung && String(getter.gedung(r) || '').indexOf(state.gedung) === -1) { return false; }
+      // Filter tanggal: acara tampil bila rentangnya beririsan dengan rentang Dari-Sampai (mendukung acara multi-hari).
       if ((state.dari || state.sampai) && getter.tanggal) {
         const t = getter.tanggal(r) || [];
         const mulai = String(t[0] || '').slice(0, 10);
@@ -171,6 +189,7 @@
       }
       return true;
     });
+    // Hitung total halaman dan batasi nomor halaman agar tidak melebihi jumlah halaman.
     const totalHalaman = Math.max(1, Math.ceil(hasil.length / state.perPage));
     const halaman = Math.min(Math.max(1, state.page), totalHalaman);
     const awal = (halaman - 1) * state.perPage;

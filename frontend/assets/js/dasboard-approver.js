@@ -10,16 +10,22 @@
 (function () {
   'use strict';
 
+  // Penjaga halaman: hanya role approver (Approver, Wadir, Kajur, DosPem, Presiden BEM) yang boleh membuka halaman ini.
   const user = Auth.requireRole(['Approver', 'Wadir', 'Kajur', 'DosPem', 'Presiden BEM']);
   if (!user) return;
+  // Pasang kerangka halaman (sidebar, header) untuk Approver.
   const shell = Shell.mount({ title: 'Dashboard Approver' });
 
   const esc = UI.esc;
   const $ = (id) => document.getElementById(id);
+  // antrean = daftar pengajuan yang menunggu keputusan approver ini.
   let antrean = [];
+  // keputusan = keputusan yang sedang dikonfirmasi di modal ({id_reservasi, action}); null bila tidak ada.
   let keputusan = null; // { id_reservasi, action }
 
   /* Render Kartu Pengajuan */
+  // Render kartu satu pengajuan: info acara, penanggung jawab, tahap (ke-N dari total), versi proposal, tracker, dan tombol aksi.
+  // Tombol aksi: Lihat Berkas PDF, Riwayat Pengajuan, Disetujui (approve), Minta Revisi (revision), Ditolak (reject).
   const card = (p, i) => {
     const isMultiHari = p.tgl_mulai && p.tgl_selesai && p.tgl_mulai !== p.tgl_selesai;
     const tglStr = isMultiHari ? `${UI.fmtTgl(p.tgl_mulai)} s/d ${UI.fmtTgl(p.tgl_selesai)}` : UI.fmtTgl(p.tgl_mulai || p.tgl_acara);
@@ -59,6 +65,7 @@
   };
 
   /* Tabel Arsip Keputusan */
+  // Template tabel arsip keputusan approver (nomor/acara, peminjam, waktu, keputusan, catatan, waktu proses, riwayat).
   const tabelArsip = (rows, pesanKosong) => `
     <thead>
       <tr>
@@ -86,25 +93,31 @@
     </tbody>
   `;
 
+  // Muat antrean pengajuan dan arsip keputusan secara paralel lalu tampilkan.
   async function render() {
     const [pend, riw] = await Promise.all([API.getPending(), API.riwayatApproval()]);
+    // Bila antrean gagal dimuat, tampilkan pesan error di daftar dan hentikan.
     if (pend.status !== 'success') {
       $('list-dashboard').innerHTML = $('list-antrean').innerHTML = `<div class="card empty">${esc(pend.message)}</div>`;
       return;
     }
 
     antrean = pend.data;
+    // Statistik keputusan (disetujui, revisi, ditolak); nilai cadangan 0 bila belum ada.
     const st = riw.statistik || { disetujui: 0, revisi: 0, ditolak: 0 };
 
+    // Isi kartu statistik di dashboard.
     $('st-tunggu').textContent = pend.jumlah_antrean;
     $('st-setuju').textContent = st.disetujui;
     if ($('st-revisi')) $('st-revisi').textContent = st.revisi || 0;
     $('st-tolak').textContent = st.ditolak;
 
     const kosong = '<div class="card empty">Tidak ada antrean baru. Semua pengajuan yang menjadi giliran Anda telah diproses.</div>';
+    // Dashboard hanya menampilkan 3 antrean teratas; menu Antrean menampilkan semuanya.
     $('list-dashboard').innerHTML = antrean.slice(0, 3).map(card).join('') || kosong;
     $('list-antrean').innerHTML = antrean.map(card).join('') || kosong;
     arsip = riw.data || [];
+    // Bar pencarian + filter keputusan + paginasi arsip dibuat sekali saja.
     if (!arsipBar) {
       arsipBar = ListTools.bar({
         host: $('filter-arsip'), pagerHost: $('pager-arsip'), perPage: 10, dates: true,
@@ -117,10 +130,12 @@
     gambarArsip();
   }
 
+  // State arsip: daftar keputusan dan bar filter-nya.
   let arsip = [];
   let arsipBar = null;
 
   // Arsip keputusan: saring + paginasi di sisi klien
+  // Arsip keputusan: pencarian, filter, dan paginasi dilakukan di sisi klien; pesan kosong berbeda bila sedang memfilter.
   function gambarArsip() {
     const hasil = ListTools.paginate(arsip, arsipBar.state, {
       teks: (a) => [a.nama_acara, a.nomor_pengajuan, a.penanggung_jawab_nama, a.nama_pemohon, a.nama_instansi, a.catatan].join(' '),
@@ -133,10 +148,12 @@
   }
 
   /* Pratinjau PDF */
+  // Event klik (delegasi): tombol "Lihat Berkas PDF" membuka pratinjau, tombol aksi membuka modal konfirmasi keputusan.
   document.addEventListener('click', (e) => {
     const p = e.target.closest('[data-pdf]');
     const a = e.target.closest('[data-act]');
 
+    // Pratinjau proposal: tampilkan nama berkas dan tautan unduh; bila belum diunggah tampil pesan "Berkas proposal belum diunggah."
     if (p) {
       $('pdf-title').textContent = 'Proposal Kegiatan: ' + (p.dataset.acara || '');
       $('pdf-preview').innerHTML = `
@@ -152,6 +169,7 @@
       UI.modal.open('m-pdf');
     }
 
+    // Siapkan modal konfirmasi sesuai aksi: teks, label catatan, dan warna tombol berbeda untuk setujui, revisi, dan tolak.
     if (a) {
       keputusan = { id_reservasi: a.dataset.id, action: a.dataset.act };
       const act = a.dataset.act;
@@ -164,6 +182,7 @@
         $('cf-note-label').textContent = 'Catatan Rekomendasi (Opsional)';
         $('cf-submit').textContent = 'Setujui Pengajuan';
         $('cf-submit').className = 'btn btn-approve';
+      // Revisi: catatan WAJIB diisi (ditandai pada label); pengajuan kembali ke peminjam dan alur dilanjutkan dari tahap approver ini.
       } else if (act === 'revision') {
         $('cf-title').textContent = 'Permintaan Revisi Proposal';
         $('cf-desc').textContent = 'Pengajuan akan dikembalikan ke peminjam untuk diperbaiki. Peminjam akan mengunggah versi proposal baru dan alur persetujuan akan dilanjutkan kembali dari tahap Anda.';
@@ -171,6 +190,7 @@
         $('cf-submit').textContent = 'Kirim Catatan Revisi';
         $('cf-submit').className = 'btn';
         $('cf-submit').style.background = '#D97706';
+      // Tolak: alasan WAJIB diisi; penolakan bersifat permanen.
       } else if (act === 'reject') {
         $('cf-title').textContent = 'Konfirmasi Penolakan';
         $('cf-desc').textContent = 'Pengajuan peminjaman tempat akan ditolak secara permanen.';
@@ -183,34 +203,41 @@
     }
   });
 
+  // Tombol Batal: kosongkan keputusan dan tutup modal.
   $('cf-cancel').onclick = () => { keputusan = null; UI.modal.close('m-confirm'); };
 
   /* Submit Keputusan */
+  // Kirim keputusan ke server.
   $('cf-submit').onclick = async () => {
     if (!keputusan) return;
     const { id_reservasi, action } = keputusan;
     const catatan = $('cf-note').value.trim();
 
+    // Validasi: untuk revisi atau tolak, catatan wajib diisi. Pesan: "Catatan wajib diisi saat meminta revisi atau menolak pengajuan!"
     if (['revision', 'reject'].includes(action) && !catatan) {
       UI.toast('Catatan wajib diisi saat meminta revisi atau menolak pengajuan!', 'bad');
       return;
     }
 
+    // Kunci tombol selama proses agar tidak terkirim ganda.
     $('cf-submit').disabled = true;
     const res = await API.prosesApproval({ id_reservasi, action, catatan });
     $('cf-submit').disabled = false;
 
+    // Bila server menolak, tampilkan pesannya (modal tetap terbuka).
     if (res.status !== 'success') {
       UI.toast(res.message, 'bad');
       return;
     }
 
+    // Berhasil: tutup modal, tampilkan notifikasi, dan muat ulang antrean serta arsip.
     UI.modal.close('m-confirm');
     UI.toast(res.message, action === 'approve' ? 'ok' : 'bad');
     keputusan = null;
     await render();
   };
 
+  // Muat ulang data saat berpindah ke tab Dashboard, Antrean, atau Arsip.
   document.addEventListener('arena:view', (e) => {
     if (['dashboard', 'antrean', 'arsip'].includes(e.detail)) render();
   });

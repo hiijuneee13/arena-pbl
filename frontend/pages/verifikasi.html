@@ -15,10 +15,12 @@
   <main class="verif-wrap">
     <div class="brand"><div class="brand-logo">A</div>ARENA <span class="muted small">Bukti Persetujuan Resmi</span></div>
 
+    <!-- Kartu hasil verifikasi dokumen (diisi verifikasi.js: valid, peringatan, atau dokumen palsu); aria-live agar perubahan dibacakan pembaca layar. -->
     <article class="verif-card" id="hasil" aria-live="polite">
       <div class="verif-loading">Memeriksa dokumen...</div>
     </article>
 
+    <!-- Form pemeriksaan manual: tempel kode verifikasi (UUID) lalu tekan Periksa. Tidak ada validasi kode kosong di sisi klien; kode apa pun dikirim ke server untuk diperiksa. -->
     <form class="card verif-form" id="form-id">
       <label for="f-id">Periksa kode verifikasi lain</label>
       <div class="row">
@@ -30,6 +32,7 @@
     <p class="verif-foot">Halaman ini dibuat otomatis oleh sistem ARENA - Aplikasi Reservasi dan Operasional Area Kampus.</p>
   </main>
 
+  <!-- Halaman publik: tidak memuat auth.js karena tidak perlu login; hanya api.js, ui.js, dan verifikasi.js. -->
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/ui.js"></script>
   <script src="../assets/js/verifikasi.js"></script>

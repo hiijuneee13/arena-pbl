@@ -12,19 +12,24 @@
 
   const esc = UI.esc;
   const $ = (id) => document.getElementById(id);
+  // Ikon dan gaya warna untuk tiga hasil verifikasi: success (valid), warning (belum disetujui penuh), error (tidak dikenal/palsu).
   const ICON = { success: '&#10003;', warning: '!', error: '&#10005;' };
   const TONE = { success: 'valid', warning: 'warn', error: 'bad' };
+  // Teks penjelasan untuk tiap hasil verifikasi.
   const SUB = {
     success: 'Dokumen terdaftar di sistem ARENA dan telah disetujui oleh seluruh pihak yang berwenang.',
     warning: 'Dokumen terdaftar, tetapi belum disetujui oleh seluruh tahap persetujuan atau sudah tidak berlaku. Jangan dianggap sebagai izin resmi.',
     error: 'Kode tidak dikenali sistem ARENA. Surat ini tidak dapat dipastikan keasliannya.',
   };
 
+  // Pembuat baris label-isi untuk rincian kegiatan.
   const baris = (label, isi) => `<div class="kv-row"><dt>${label}</dt><dd>${isi}</dd></div>`;
+  // Teks tanggal: satu hari atau rentang "mulai s/d selesai" untuk acara multi-hari.
   const tglRentang = (d) => (!d.tgl_selesai || d.tgl_selesai === d.tgl_mulai
     ? UI.fmtTgl(d.tgl_mulai || d.tgl_acara)
     : `${UI.fmtTgl(d.tgl_mulai)} s/d ${UI.fmtTgl(d.tgl_selesai)}`);
 
+  // Lembar pengesahan: daftar approver berurutan beserta waktu dan status persetujuan masing-masing.
   function lembarPengesahan(daftar) {
     if (!daftar || !daftar.length) return '';
     return `<section class="verif-sec">
@@ -44,9 +49,12 @@
     </section>`;
   }
 
+  // Tampilan hasil VALID: nomor surat, rincian kegiatan, penanggung jawab, dan lembar pengesahan.
   function tampilValid(res) {
     const d = res.data;
+    // Waktu persetujuan terakhir dipakai sebagai waktu "Disetujui Penuh".
     const terakhir = (d.daftar_approval || []).map((a) => a.waktu_acc).filter(Boolean).pop();
+    // Kontak penanggung jawab dibuat menjadi tautan telepon (hanya digit dan + yang dipertahankan).
     const kontak = d.penanggung_jawab_kontak
       ? `<a href="tel:${esc(String(d.penanggung_jawab_kontak).replace(/[^\d+]/g, ''))}">${esc(d.penanggung_jawab_kontak)}</a>` : '-';
     return `
@@ -79,6 +87,7 @@
       ${lembarPengesahan(d.daftar_approval)}`;
   }
 
+  // Tampilan hasil selain valid: peringatan (belum disetujui penuh/tidak berlaku) atau error (kode tidak ditemukan = dokumen palsu).
   function tampilLain(res) {
     const tone = res.status === 'warning' ? 'warning' : 'error';
     const d = res.data;
@@ -95,6 +104,7 @@
       <p class="verif-hubungi">Hubungi Admin TU untuk pengecekan lebih lanjut.</p>`;
   }
 
+  // Periksa kode verifikasi ke server lalu tampilkan hasilnya.
   async function periksa(id) {
     id = (id || '').trim();
     $('hasil').innerHTML = '<div class="verif-loading">Memeriksa dokumen...</div>';
@@ -102,8 +112,10 @@
     $('hasil').innerHTML = res.status === 'success' && res.data ? tampilValid(res) : tampilLain(res);
   }
 
+  // Event: submit form kode verifikasi manual.
   $('form-id').addEventListener('submit', (e) => { e.preventDefault(); periksa($('f-id').value); });
 
+  // Ambil kode dari URL (?id=, ?token=, atau ?kode=) — isi QR code; bila ada langsung diperiksa, bila tidak tampil petunjuk.
   const p = new URLSearchParams(location.search);
   const id = p.get('id') || p.get('token') || p.get('kode');
   if (id) { $('f-id').value = id; periksa(id); }

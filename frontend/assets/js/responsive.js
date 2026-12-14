@@ -4,13 +4,17 @@
    Hanya aktif di layar <=1024px (desktop tidak disentuh). */
 (function () {
   'use strict';
+  // Media query: drawer sidebar aktif di layar <= 767px; penyesuaian tabel aktif di layar <= 1024px.
   var mqDrawer = window.matchMedia('(max-width: 767px)');
   var mqTable = window.matchMedia('(max-width: 1024px)');
 
   /* ---------- Drawer ---------- */
+  // Referensi elemen drawer: sidebar, tombol hamburger, overlay, topbar mobile, tombol avatar, dan elemen yang terakhir difokuskan.
   var sb, burger, overlay, topbar, avatarBtn, lastFocus;
 
+  // Cek apakah drawer sedang terbuka.
   function isOpen() { return sb && sb.classList.contains('nav-open'); }
+  // Buka/tutup drawer: atur class, kunci scroll halaman, atribut aksesibilitas, dan kelola fokus keyboard.
   function setOpen(open) {
     if (!sb) return;
     sb.classList.toggle('nav-open', open);
@@ -23,10 +27,12 @@
       var first = sb.querySelector('.menu-item'); if (first) first.focus({ preventScroll: true });
     } else if (lastFocus && lastFocus.focus) { burger.focus({ preventScroll: true }); }
   }
+  // Salin avatar dari topbar desktop ke tombol avatar mobile.
   function syncAvatar() {
     var src = document.querySelector('.tb-profile .avatar');
     if (src && avatarBtn) avatarBtn.innerHTML = src.innerHTML;
   }
+  // Bangun topbar mobile (hamburger, logo, avatar) dan overlay; mengembalikan false bila sidebar belum ada.
   function buildDrawer() {
     sb = document.querySelector('.sidebar');
     var app = document.querySelector('.app');
@@ -48,6 +54,7 @@
     burger = topbar.querySelector('.m-burger');
     avatarBtn = topbar.querySelector('.m-avatar');
 
+    // Event drawer: hamburger membuka/menutup, klik overlay atau menu menutup, Escape menutup, dan drawer tertutup otomatis saat layar melebar.
     burger.addEventListener('click', function () { setOpen(!isOpen()); });
     overlay.addEventListener('click', function () { setOpen(false); });
     sb.addEventListener('click', function (e) { if (e.target.closest('.menu-item, .help, .logout')) setOpen(false); });
@@ -66,7 +73,9 @@
   }
 
   /* ---------- Tabel ---------- */
+  // Penanda agar pemrosesan tabel tidak dijalankan berulang dalam satu frame.
   var pending = false;
+  // Di layar kecil: bungkus tabel dengan .table-wrap (bisa digeser), beri atribut data-label tiap sel, dan ubah tabel <= 6 kolom menjadi tampilan kartu.
   function processTables() {
     pending = false;
     if (!mqTable.matches) return;
@@ -88,8 +97,10 @@
       }
     });
   }
+  // Jadwalkan pemrosesan tabel sekali per frame (requestAnimationFrame).
   function schedule() { if (!pending) { pending = true; requestAnimationFrame(processTables); } }
 
+  // Inisialisasi: bangun drawer (menunggu bila sidebar belum dibuat Shell) dan pantau perubahan DOM untuk memproses tabel baru.
   function init() {
     if (!buildDrawer()) {
       var mo = new MutationObserver(function () { if (buildDrawer()) { mo.disconnect(); schedule(); } });

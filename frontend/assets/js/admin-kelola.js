@@ -14,7 +14,9 @@
 (function (global) {
   'use strict';
 
+  // Pintasan escape HTML (E): memakai UI.esc bila ada, jika tidak memakai penggantian karakter berbahaya (& < > " ') agar aman dari XSS.
   const E = (s) => (global.UI && UI.esc ? UI.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  // Pintasan menampilkan notifikasi (toast); type: "ok" = sukses, "bad" = error.
   const toast = (msg, type) => UI.toast(msg, type);
 
   /* ------------------------------------------------------------------
@@ -31,18 +33,25 @@
      }
      Tanpa fields = dialog konfirmasi (hanya message).
      ------------------------------------------------------------------ */
+  // Modal form generik yang dipakai semua menu admin. Membuat overlay + form dari konfigurasi "cfg" (lihat penjelasan di atas), memvalidasi, lalu mengirim lewat cfg.onSubmit.
   function formModal(cfg) {
+    // Daftar field form; bila kosong berarti hanya dialog konfirmasi.
     const fields = cfg.fields || [];
+    // Nilai awal form (salinan agar objek asli tidak berubah).
     const nilai = Object.assign({}, cfg.values || {});
+    // Elemen overlay (latar gelap) tempat modal ditampilkan.
     const overlay = document.createElement('div');
     overlay.className = 'overlay open admin-form-overlay';
     const lebar = cfg.wide ? 'min(720px, 94vw)' : 'min(560px, 94vw)';
 
+    // Ikon mata terbuka/tertutup untuk tombol tampil-sembunyi password.
     const IKON_MATA = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     const IKON_MATA_TUTUP = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 5c7 0 11 7 11 7a19.8 19.8 0 0 1-3.17 4.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    // Membuat HTML satu field sesuai tipenya: select, checkbox, textarea, atau input biasa (text/number/time/email/password).
     const htmlField = (f) => {
       const id = 'af-' + f.name;
       const v = nilai[f.name] == null ? '' : nilai[f.name];
+      // Tanda bintang merah untuk field yang wajib diisi.
       const req = f.required ? ' <span class="af-req">*</span>' : '';
       const hint = f.hint ? `<small class="muted">${E(f.hint)}</small>` : '';
       let input = '';
@@ -74,6 +83,8 @@
       return `<div class="field af-field${f.half ? '' : ' af-full'}" data-field="${f.name}"><label for="${id}">${E(f.label)}${req}</label>${input}${hint}</div>`;
     };
 
+    // Template HTML modal: judul, pesan/preview, grid field, kotak error, dan tombol Batal/Simpan.
+    // Kotak error (.af-error) tersembunyi sampai ada pesan validasi yang perlu ditampilkan.
     overlay.innerHTML = `
       <div class="modal admin-form-modal" role="dialog" aria-modal="true" style="width:${lebar}">
         <div>
@@ -91,9 +102,11 @@
           </div>
         </form>
       </div>`;
+    // Tampilkan modal di halaman.
     document.body.appendChild(overlay);
 
     const form = overlay.querySelector('form');
+    // Event klik tombol mata: ganti tipe input antara password dan text (delegasi event pada overlay).
     overlay.addEventListener('click', (e) => {                          // ikon mata (delegasi, tetap jalan walau form dirender ulang)
       const b = e.target.closest('.toggle-pwd');
       if (!b) { return; }
@@ -104,15 +117,20 @@
       b.setAttribute('aria-pressed', String(tampil));
       b.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
     });
+    // Referensi kotak error dan tombol simpan.
     const boxError = overlay.querySelector('.af-error');
     const btnSimpan = overlay.querySelector('[data-act="simpan"]');
 
+    // Tutup modal dan lepas listener tombol Escape.
     const tutup = () => { document.removeEventListener('keydown', onKey); overlay.remove(); };
+    // Tombol Escape menutup modal.
     const onKey = (e) => { if (e.key === 'Escape') tutup(); };
     document.addEventListener('keydown', onKey);
+    // Klik di luar kotak modal (pada latar gelap) juga menutup modal.
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) tutup(); });
     overlay.querySelector('[data-act="batal"]').addEventListener('click', tutup);
 
+    // Baca semua nilai form menjadi objek. Field tersembunyi (showIf) tidak ikut dikirim; readonly memakai nilai awal; teks di-trim.
     const baca = () => {
       const out = {};
       fields.forEach((f) => {
@@ -125,6 +143,7 @@
       return out;
     };
 
+    // Tampilkan/sembunyikan field bersyarat (showIf) sesuai nilai form saat ini; field yang disembunyikan di-disable sehingga tidak divalidasi/dikirim.
     const segarkanTampil = () => {
       const saatIni = Object.assign({}, nilai, baca());
       fields.forEach((f) => {
@@ -136,16 +155,20 @@
         if (el) { el.disabled = !tampil; }
       });
     };
+    // Setiap input/perubahan memperbarui field bersyarat (mis. jurusan hanya muncul untuk jabatan berlingkup jurusan).
     form.addEventListener('input', segarkanTampil);
     form.addEventListener('change', segarkanTampil);
     segarkanTampil();
 
+    // Tampilkan atau sembunyikan pesan error di dalam modal.
     const tampilError = (pesan) => { boxError.textContent = pesan; boxError.hidden = !pesan; };
 
+    // Submit form: validasi wajib isi -> validasi khusus (cfg.validate) -> kirim ke server (cfg.onSubmit).
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       tampilError('');
       const v = baca();
+      // Validasi 1: setiap field wajib (required) yang tampil tidak boleh kosong. Pesan: "<label> wajib diisi." Fokus pindah ke field tersebut.
       for (const f of fields) {
         const el = form.elements[f.name];
         if (f.required && el && !el.disabled && f.type !== 'checkbox' && (v[f.name] === '' || v[f.name] == null)) {
@@ -154,32 +177,39 @@
           return;
         }
       }
+      // Validasi 2: aturan khusus per form (cfg.validate); bila mengembalikan teks, tampilkan sebagai error dan hentikan.
       if (cfg.validate) {
         const salah = cfg.validate(v);
         if (salah) { tampilError(salah); return; }
       }
+      // Kunci tombol simpan selama proses agar tidak terkirim dua kali.
       const labelAwal = btnSimpan.textContent;
       btnSimpan.disabled = true;
       btnSimpan.textContent = 'Memproses...';
       let res;
+      // Kirim ke server; error tak terduga ditangkap sehingga modal tidak macet.
       try { res = await cfg.onSubmit(v); } catch (err) { res = { status: 'error', message: 'Terjadi kesalahan tak terduga.' }; }
       btnSimpan.disabled = false;
       btnSimpan.textContent = labelAwal;
+      // Bila server menolak, tampilkan pesannya di modal (modal tetap terbuka agar bisa diperbaiki).
       if (!res || res.status !== 'success') {
         tampilError((res && res.message) || 'Gagal memproses permintaan.');
         return;
       }
+      // Berhasil: tutup modal, tampilkan notifikasi sukses, lalu jalankan onDone (biasanya memuat ulang tabel).
       tutup();
       toast(res.message || 'Berhasil disimpan.', 'ok');
       if (cfg.onDone) { cfg.onDone(res); }
     });
 
+    // Fokus otomatis ke input pertama yang aktif.
     const pertama = form.querySelector('input:not([type=checkbox]):not([disabled]), select:not([disabled])');
     if (pertama) { setTimeout(() => pertama.focus(), 30); }
     else { btnSimpan.focus(); }
     return { close: tutup };
   }
 
+  // Ambil data master (jurusan, jabatan, dosen pembimbing) dari server; memakai cache store.master kecuali dipaksa (paksa = true).
   async function pastikanMaster(paksa) {
     if (!paksa && store.master) { return store.master; }
     const res = await API.getMaster();
@@ -191,6 +221,7 @@
   /* ==================================================================
      1. FASILITAS & RUANGAN
      ================================================================== */
+  // MENU 1: FASILITAS & RUANGAN. Muat daftar gedung beserta lantai dan ruangan dari server.
   async function muatKelolaGedung() {
     const res = await API.getKelolaGedung();
     if (res.status !== 'success') { toast(res.message || 'Gagal memuat data gedung.', 'bad'); return false; }
@@ -198,23 +229,29 @@
     return true;
   }
 
+  // Opsi dropdown jurusan; opsi pertama "Umum" untuk gedung milik kampus (tanpa jurusan).
   function opsiJurusan(master) {
     return [{ value: '', label: 'Umum (tanpa jurusan)' }].concat((master.jurusan || []).map((j) => ({ value: j.id, label: j.nama })));
   }
 
   /* ---------- Filter status gedung (Semua / Aktif / Nonaktif) + pencarian nama ---------- */
+  // State filter: status gedung (semua/aktif/nonaktif) dan kata kunci pencarian. Satu untuk halaman Fasilitas, satu untuk Dashboard.
   const filterKelola = { status: '', q: '' };       // halaman Fasilitas & Ruangan
   const filterDash = { status: 'aktif', q: '' };    // ringkasan di Dashboard (bawaan: hanya gedung aktif)
 
+  // Kode gedung: dari kode_gedung, atau nama gedung tanpa awalan "Gedung".
   const kodeGedung = (g) => String(g.kode_gedung || g.nama_gedung || '').replace(/^Gedung\s+/i, '').trim();
   const AS = () => global.AdminSearch;
 
+  // Cocok status bila filter kosong atau status aktif gedung sesuai filter.
   const cocokStatus = (g, st) => !st.status || (st.status === 'aktif') === !!g.is_active;
   // nama gedung, kode (mis. AB / AC), jurusan, dan nama ruangan di dalamnya
+  // Gedung cocok pencarian bila status cocok dan kata kunci ada di nama, kode, jurusan, atau nama ruangan.
   const cocokGedung = (g, st) => cocokStatus(g, st) && AS().match(
     [g.nama_gedung, kodeGedung(g), g.nama_jurusan || 'Umum'].concat((g.ruangan || []).map((r) => r.nama)), st.q);
 
   // Memasang pill "Semua Gedung | Aktif | Nonaktif" + kolom cari seragam ke host. onChange dipanggil tiap berubah.
+  // Pasang tombol pill status (Semua/Aktif/Nonaktif) beserta jumlahnya dan kolom pencarian; onChange dipanggil tiap filter berubah.
   function pasangFilterGedung(host, st, { placeholder, onChange }) {
     const hitung = (f) => store.kelola.filter((g) => f === '' || (f === 'aktif') === !!g.is_active).length;
     const PILL = [['', 'Semua Gedung'], ['aktif', 'Aktif'], ['nonaktif', 'Nonaktif']];
@@ -235,12 +272,14 @@
     host.querySelector('.gf-bar').appendChild(st.field.el);
   }
 
+  // Catatan yang muncul bila hasil pencarian kosong tetapi filter status sedang aktif.
   const catatanStatus = (st) => (st.status ? `Filter status \"${st.status === 'aktif' ? 'Aktif' : 'Nonaktif'}\" sedang dipakai; pilih \"Semua Gedung\" untuk mencari di seluruh gedung.` : '');
 
   const pesanKosongGedung = (st) => (st.status === 'nonaktif' ? 'Tidak ada gedung yang Nonaktif.'
     : st.status === 'aktif' ? 'Belum ada gedung yang Aktif.' : 'Belum ada gedung.');
 
   // Status alur persetujuan: "N Tahap" bila sudah diatur; "Alur Belum Diatur" + shortcut bila belum.
+  // Badge alur persetujuan: "N Tahap" bila sudah diatur, atau peringatan + tombol pintasan "Atur Alur" bila belum.
   function badgeAlur(g) {
     if (g.jumlah_tahap_alur > 0) {
       return `<span class="badge ok" title="Alur Terkonfigurasi">${g.jumlah_tahap_alur} Tahap</span>`;
@@ -249,6 +288,7 @@
     return `<span class="alur-warn"><span class="badge warn">Alur Belum Diatur</span><button type="button" class="btn btn-sm btn-ghost alur-shortcut" data-aksi="atur-alur" data-id="${g.id_gedung}">Atur Alur &rarr;</button></span>`;
   }
 
+  // Tampilkan tabel gedung halaman Fasilitas & Ruangan.
   async function renderKelolaGedung() {
     const box = $('#tbl-kelola-gedung');
     box.innerHTML = '<div class="empty-note">Memuat data gedung...</div>';
@@ -258,6 +298,7 @@
     gambarTabelKelola();
   }
 
+  // Gambar ulang tabel sesuai filter/pencarian; bila hasil kosong tampil pesan kosong yang sesuai.
   function gambarTabelKelola() {
     const box = $('#tbl-kelola-gedung');
     const daftar = store.kelola.filter((g) => cocokGedung(g, filterKelola));
@@ -302,6 +343,7 @@
   }
 
   /* ---------- Ringkasan Fasilitas Kampus & Status Operasional (Dashboard) ---------- */
+  // Tampilkan ringkasan gedung di Dashboard (lebih sederhana, tanpa tombol aksi).
   async function renderDashGedung() {
     const box = $('#tbl-dash-gedung');
     const ok = await muatKelolaGedung();
@@ -332,11 +374,13 @@
   }
 
   // Shortcut "Atur Alur": pindah ke menu Alur Persetujuan, sorot kartu gedung, lalu buka form alurnya.
+  // Pintasan "Atur Alur": simpan gedung tujuan lalu pindah ke menu Alur Persetujuan.
   function aturAlurDariDaftar(idGedung) {
     store.alurTujuan = Number(idGedung);
     if (typeof global.show === 'function') { global.show('alur'); }
   }
 
+  // Form tambah/edit gedung. Bila idGedung kosong = tambah gedung baru (otomatis aktif).
   async function formGedung(idGedung) {
     const master = await pastikanMaster(true);
     if (!master) { return; }
@@ -350,6 +394,7 @@
       { name: 'jam_tutup', label: 'Jam Tutup', type: 'time', required: true, half: true },
       { name: 'wajib_proposal', label: 'Proposal', type: 'checkbox', checkLabel: 'Wajib mengunggah proposal saat mengajukan reservasi' }
     ];
+    // Hanya saat tambah gedung baru: ada isian daftar ruangan awal (opsional) dan opsi alur persetujuan.
     if (baru) {
       fields.push({
         name: 'ruangan', label: 'Daftar Ruangan (opsional)', type: 'textarea',
@@ -369,12 +414,14 @@
       values: baru
         ? { nama: '', jurusan_id: '', jam_buka: '07:00', jam_tutup: '21:00', wajib_proposal: true, ruangan: '', salin_alur_dari: '' }
         : { nama: g.nama_gedung, jurusan_id: g.jurusan_id == null ? '' : g.jurusan_id, jam_buka: g.jam_buka, jam_tutup: g.jam_tutup, wajib_proposal: g.wajib_proposal },
+      // Validasi: jam tutup harus lebih besar dari jam buka. Pesan: "Jam tutup harus lebih besar dari jam buka."
       validate: (v) => (v.jam_tutup <= v.jam_buka ? 'Jam tutup harus lebih besar dari jam buka.' : null),
       onSubmit: (v) => API.simpanGedung(Object.assign({}, v, baru ? {} : { id: g.id_gedung })),
       onDone: () => { renderKelolaGedung(); renderDashboard(); }
     });
   }
 
+  // Dialog konfirmasi aktif/nonaktifkan gedung; menonaktifkan akan membatalkan pengajuan yang masih diproses, dan ditolak server bila ada kegiatan yang sudah disetujui.
   function konfirmasiToggleGedung(idGedung) {
     const g = store.kelola.find((x) => x.id_gedung === Number(idGedung));
     if (!g) { return; }
@@ -392,8 +439,10 @@
   }
 
   /* ---------- Modal Kelola Ruangan & Lantai ---------- */
+  // ID gedung yang sedang dibuka di modal Kelola Ruangan & Lantai.
   let idGedungRuangan = null;
 
+  // Isi modal Kelola Ruangan & Lantai: daftar lantai (chip), form tambah lantai, dan tabel ruangan.
   function gambarModalRuangan() {
     const g = store.kelola.find((x) => x.id_gedung === Number(idGedungRuangan));
     const wadah = document.getElementById('ruangan-modal-isi');
@@ -446,12 +495,14 @@
       <div class="actions"><button type="button" class="btn btn-ghost" data-aksi="tutup-ruangan">Tutup</button></div>`;
   }
 
+  // Muat ulang data gedung lalu gambar ulang modal ruangan dan tabel utama.
   async function segarkanRuangan() {
     await muatKelolaGedung();
     gambarModalRuangan();
     renderKelolaGedung();
   }
 
+  // Buka modal Kelola Ruangan; elemen modal dibuat sekali lalu dipakai ulang.
   async function bukaRuangan(idGedung) {
     idGedungRuangan = Number(idGedung);
     let overlay = document.getElementById('ruangan-overlay');
@@ -469,11 +520,13 @@
     overlay.classList.add('open');
   }
 
+  // Submit form tambah lantai.
   async function onSubmitLantai(e) {
     if (e.target.id !== 'form-tambah-lantai') { return; }
     e.preventDefault();
     const input = document.getElementById('nomor-lantai-baru');
     const nomor = input.value.trim();
+    // Validasi: nomor lantai tidak boleh kosong. Pesan: "Isi nomor lantai terlebih dahulu."
     if (nomor === '') { toast('Isi nomor lantai terlebih dahulu.', 'bad'); input.focus(); return; }
     const tombol = e.target.querySelector('button[type=submit]');
     tombol.disabled = true;
@@ -483,6 +536,7 @@
     if (res.status === 'success') { segarkanRuangan(); }
   }
 
+  // Event klik di dalam modal ruangan (delegasi): tutup, tambah/edit/aktifkan ruangan, atau hapus lantai.
   function onKlikRuangan(e) {
     const el = e.target.closest('[data-aksi]');
     if (!el) { return; }
@@ -493,6 +547,7 @@
     if (aksi === 'tambah-ruangan') { formRuangan(g, null); return; }
     if (aksi === 'edit-ruangan') { formRuangan(g, g.ruangan.find((r) => r.id === Number(el.dataset.id))); return; }
     if (aksi === 'toggle-ruangan') { toggleRuangan(g, g.ruangan.find((r) => r.id === Number(el.dataset.id))); return; }
+    // Hapus lantai (dengan konfirmasi). Tombol hapus dinonaktifkan di tampilan bila lantai masih punya ruangan.
     if (aksi === 'hapus-lantai') {
       const l = g.lantai.find((x) => x.id === Number(el.dataset.id));
       if (!l) { return; }
@@ -505,6 +560,7 @@
     }
   }
 
+  // Form tambah/edit ruangan.
   function formRuangan(g, r) {
     const baru = !r;
     formModal({
@@ -520,12 +576,14 @@
       values: baru
         ? { nama: '', lantai_id: '', kapasitas: '', is_active: true }
         : { nama: r.nama, lantai_id: r.lantai_id == null ? '' : r.lantai_id, kapasitas: r.kapasitas == null ? '' : r.kapasitas, is_active: r.is_active },
+      // Validasi: kapasitas boleh kosong, tetapi bila diisi harus bilangan bulat > 0. Pesan: "Kapasitas harus berupa angka bulat lebih dari 0."
       validate: (v) => (v.kapasitas !== '' && !/^[1-9]\d*$/.test(v.kapasitas) ? 'Kapasitas harus berupa angka bulat lebih dari 0.' : null),
       onSubmit: (v) => API.simpanRuangan(Object.assign({}, v, { gedung_id: g.id_gedung }, baru ? {} : { id: r.id })),
       onDone: segarkanRuangan
     });
   }
 
+  // Dialog konfirmasi aktif/nonaktifkan ruangan (ditolak server bila masih dipakai kegiatan aktif).
   function toggleRuangan(g, r) {
     if (!r) { return; }
     const aktifkan = !r.is_active;
@@ -543,10 +601,13 @@
   /* ==================================================================
      2. DATA MASTER (jurusan & jabatan)
      ================================================================== */
+  // MENU 2: DATA MASTER. Label cakupan jabatan: organisasi, jurusan, atau seluruh kampus.
   const NAMA_CAKUPAN = { organisasi: 'Per Organisasi (dosen pembimbing)', jurusan: 'Per Jurusan', global: 'Seluruh Kampus' };
 
+  // Kontrol pencarian untuk tabel jurusan dan tabel jabatan.
   let fJurusan = null, fJabatan = null;
 
+  // Muat data master lalu tampilkan tabel jurusan dan jabatan.
   async function renderMaster() {
     $('#tbl-jurusan').innerHTML = '<div class="empty-note">Memuat...</div>';
     $('#tbl-jabatan').innerHTML = '<div class="empty-note">Memuat...</div>';
@@ -603,6 +664,7 @@
       </table>`;
   }
 
+  // Form tambah/edit jurusan (hanya satu field: nama jurusan, wajib diisi).
   function formJurusan(id) {
     const j = id ? (store.master.jurusan || []).find((x) => x.id === Number(id)) : null;
     formModal({
@@ -614,8 +676,10 @@
     });
   }
 
+  // Form tambah/edit jabatan.
   function formJabatan(id) {
     const b = id ? (store.master.jabatan || []).find((x) => x.id === Number(id)) : null;
+    // Jabatan "terpakai" bila sudah dipakai di alur persetujuan atau oleh approver; cakupannya dikunci agar data lama tidak rusak.
     const terpakai = !!b && (b.dipakai_alur > 0 || b.jumlah_approver > 0);
     formModal({
       title: b ? 'Edit Jabatan' : 'Tambah Jabatan',
@@ -637,8 +701,10 @@
   /* ==================================================================
      3. KELOLA AKUN
      ================================================================== */
+  // MENU 3: KELOLA AKUN. Kontrol pencarian untuk tabel akun.
   let fUsers = null;
 
+  // Muat daftar akun dari server lalu tampilkan.
   async function renderUsers() {
     const box = $('#tbl-users');
     box.innerHTML = '<div class="empty-note">Memuat daftar akun...</div>';
@@ -649,6 +715,7 @@
     gambarUsers();
   }
 
+  // Gambar tabel akun sesuai kata kunci (nama, email, username, role, jabatan, organisasi, jurusan, dosen pembimbing).
   function gambarUsers() {
     const box = $('#tbl-users');
     const q = fUsers ? fUsers.value : '';
@@ -668,6 +735,7 @@
         </thead>
         <tbody>
           ${daftar.map((u) => {
+            // Akun dianggap aktif kecuali status_aktif bernilai false.
             const aktif = u.status_aktif !== false;
             let detail = E(u.nama_jabatan || u.nama_organisasi || '-');
             if (u.nama_jurusan) { detail += ' &middot; ' + E(u.nama_jurusan); }
@@ -689,15 +757,18 @@
       </table>`;
   }
 
+  // Form tambah/edit akun. Field yang tampil berubah sesuai peran yang dipilih (showIf).
   async function formUser(idUser) {
     const m = await pastikanMaster(true);
     if (!m) { return; }
     const u = idUser ? store.users.find((x) => x.id_user === String(idUser)) : null;
     const baru = !u;
+    // Ambil cakupan jabatan (jurusan/organisasi/global) berdasarkan ID jabatan, untuk menentukan perlu tidaknya memilih jurusan.
     const cakupanDari = (jabatanId) => {
       const b = (m.jabatan || []).find((x) => String(x.id) === String(jabatanId));
       return b ? b.cakupan : null;
     };
+    // Daftar field akun. Peran tidak bisa diubah setelah akun dibuat (readonly saat edit).
     const fields = [
       { name: 'role', label: 'Peran', type: 'select', required: true, readonly: !baru,
         options: [
@@ -710,15 +781,19 @@
       { name: 'nama', label: 'Nama Lengkap', type: 'text', required: true, maxlength: 100 },
       { name: 'username', label: 'Username', type: 'text', required: true, maxlength: 50, half: true, hint: 'Huruf, angka, titik, _ atau -' },
       { name: 'email', label: 'Email', type: 'email', required: true, maxlength: 254, half: true },
+      // Jabatan: hanya tampil dan wajib untuk peran Approver.
       { name: 'jabatan_id', label: 'Jabatan', type: 'select', required: true,
         options: [{ value: '', label: '-- Pilih jabatan --' }].concat((m.jabatan || []).map((b) => ({ value: b.id, label: `${b.nama} (${NAMA_CAKUPAN[b.cakupan] || b.cakupan})` }))),
         showIf: (v) => v.role === 'approver' },
+      // Jurusan: hanya tampil dan wajib bila peran Approver dan jabatannya berlingkup jurusan (mis. Ketua Jurusan).
       { name: 'jurusan_id', label: 'Jurusan', type: 'select', required: true,
         options: [{ value: '', label: '-- Pilih jurusan --' }].concat((m.jurusan || []).map((j) => ({ value: j.id, label: j.nama }))),
         hint: 'Wajib karena jabatan ini berlingkup jurusan.',
         showIf: (v) => v.role === 'approver' && cakupanDari(v.jabatan_id) === 'jurusan' },
+      // Nama organisasi: hanya tampil dan wajib untuk peran Pengaju (mahasiswa).
       { name: 'nama_organisasi', label: 'Nama Organisasi', type: 'text', required: true, maxlength: 150, placeholder: 'mis. Himpunan Mahasiswa Teknik Elektro',
         showIf: (v) => v.role === 'pengaju' },
+      // Dosen pembimbing: hanya tampil dan wajib untuk peran Pengaju.
       { name: 'dosen_pembimbing_id', label: 'Dosen Pembimbing', type: 'select', required: true,
         options: [{ value: '', label: '-- Pilih dosen pembimbing --' }].concat((m.dosen_pembimbing || []).map((d) => ({ value: d.id, label: d.nama }))),
         hint: (m.dosen_pembimbing || []).length
@@ -726,6 +801,7 @@
           : 'Belum ada dosen pembimbing aktif. Buat dulu akun Approver dengan jabatan Dosen Pembimbing, lalu buka form ini lagi.',
         showIf: (v) => v.role === 'pengaju' }
     ];
+    // Password awal hanya diminta saat membuat akun baru.
     if (baru) {
       fields.push({ name: 'password', label: 'Password Awal', type: 'password', required: true, maxlength: 72, hint: 'Minimal 8 karakter. Pengguna dapat menggantinya lewat menu Profil & Akun.' });
     }
@@ -741,17 +817,23 @@
             jabatan_id: u.jabatan_id == null ? '' : u.jabatan_id, jurusan_id: u.jurusan_id == null ? '' : u.jurusan_id,
             nama_organisasi: u.nama_organisasi || '', dosen_pembimbing_id: u.dosen_pembimbing_id == null ? '' : u.dosen_pembimbing_id
           },
+      // Validasi form akun.
       validate: (v) => {
+        // Username 3-50 karakter: hanya huruf, angka, titik, underscore, atau minus. Pesan: "Username 3-50 karakter: huruf, angka, titik, _ atau -."
         if (!/^[A-Za-z0-9_.\-]{3,50}$/.test(v.username || '')) { return 'Username 3-50 karakter: huruf, angka, titik, _ atau -.'; }
+        // Format email harus valid (ada @ dan domain). Pesan: "Format email tidak valid."
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email || '')) { return 'Format email tidak valid.'; }
+        // Akun baru: password minimal 8 karakter. Pesan: "Password minimal 8 karakter."
         if (baru && (v.password || '').length < 8) { return 'Password minimal 8 karakter.'; }
         return null;
       },
       onSubmit: (v) => API.simpanUser(Object.assign({}, v, baru ? {} : { id: u.id_user })),
+      // Setelah berhasil, cache master dikosongkan (agar dropdown dosen pembimbing diperbarui) lalu daftar akun dimuat ulang.
       onDone: () => { store.master = null; renderUsers(); }
     });
   }
 
+  // Form reset password akun oleh admin.
   function formResetPassword(idUser) {
     const u = store.users.find((x) => x.id_user === String(idUser));
     if (!u) { return; }
@@ -763,8 +845,11 @@
         { name: 'konfirmasi', label: 'Ulangi Password Baru', type: 'password', required: true, maxlength: 72 }
       ],
       values: { password_baru: '', konfirmasi: '' },
+      // Validasi reset password.
       validate: (v) => {
+        // Password baru minimal 8 karakter. Pesan: "Password minimal 8 karakter."
         if ((v.password_baru || '').length < 8) { return 'Password minimal 8 karakter.'; }
+        // Konfirmasi harus sama dengan password baru. Pesan: "Konfirmasi password tidak sama."
         if (v.password_baru !== v.konfirmasi) { return 'Konfirmasi password tidak sama.'; }
         return null;
       },
@@ -774,6 +859,7 @@
     });
   }
 
+  // Dialog konfirmasi aktif/nonaktifkan akun; akun nonaktif tidak bisa login, riwayat tetap tersimpan.
   function konfirmasiToggleUser(idUser, aktifBaru) {
     const u = store.users.find((x) => x.id_user === String(idUser));
     if (!u) { return; }
@@ -792,8 +878,10 @@
   /* ==================================================================
      4. ALUR PERSETUJUAN (alur_persetujuan)
      ================================================================== */
+  // MENU 4: ALUR PERSETUJUAN. Kontrol pencarian alur.
   let fAlur = null;
 
+  // Muat alur, data gedung, dan master secara paralel lalu tampilkan kartu alur tiap gedung.
   async function renderAlurGedung() {
     const box = $('#list-alur-gedung');
     box.innerHTML = '<div class="empty-note">Memuat alur persetujuan...</div>';
@@ -806,6 +894,7 @@
     if (store.alurTujuan && fAlur) { fAlur.clear(true); }
     gambarAlur();
 
+    // Bila datang dari pintasan "Atur Alur": gulir ke kartu gedung, sorot sebentar, lalu otomatis buka form pengaturannya.
     // Datang dari shortcut "Atur Alur": gulir ke kartu gedung, sorot, lalu buka form pengaturannya
     if (store.alurTujuan) {
       const id = store.alurTujuan;
@@ -833,6 +922,7 @@
     return bagian;
   }
 
+  // Gambar kartu alur tiap gedung aktif: urutan tahap berjenjang dengan tanda panah.
   function gambarAlur() {
     const box = $('#list-alur-gedung');
     const q = fAlur ? fAlur.value : '';
@@ -864,17 +954,20 @@
     }).join('') || AS().emptyBlock(fAlur, 'Belum ada gedung aktif.');
   }
 
+  // Form atur alur persetujuan satu gedung: satu dropdown per tahap (maksimal 10).
   function formAlur(idGedung) {
     const g = store.kelola.find((x) => x.id_gedung === Number(idGedung));
     const m = store.master;
     if (!g || !m) { return; }
     const flows = store.alur[String(g.id_gedung)] || [];
+    // Jumlah baris tahap = jumlah jabatan atau tahap yang sudah ada (minimal 1, maksimal 10).
     const jumlahTahap = Math.min(Math.max(m.jabatan.length, flows.length, 1), 10);
     const opsi = [{ value: '', label: '(tidak dipakai)' }].concat(
       m.jabatan.map((b) => ({ value: b.id, label: `${b.nama} - ${NAMA_CAKUPAN[b.cakupan] || b.cakupan}` })));
     const fields = [];
     const values = {};
     for (let i = 1; i <= jumlahTahap; i++) {
+      // Hanya Tahap 1 yang wajib diisi; tahap lain boleh "(tidak dipakai)".
       fields.push({ name: 'tahap_' + i, label: 'Tahap ' + i, type: 'select', options: opsi, required: i === 1 });
       values['tahap_' + i] = flows[i - 1] ? flows[i - 1].jabatan_id : '';
     }
@@ -884,18 +977,23 @@
       message: 'Urutan dari Tahap 1 ke bawah. Kosongkan tahap yang tidak dipakai (harus berurutan dari atas) dan satu jabatan hanya boleh sekali. Pengajuan yang sedang berjalan tidak terpengaruh.',
       wide: true,
       fields, values,
+      // Validasi alur persetujuan.
       validate: (v) => {
         const ids = [];
         let kosong = false;
         for (let i = 1; i <= jumlahTahap; i++) {
           const x = v['tahap_' + i];
           if (x === '' || x == null) { kosong = true; continue; }
+          // Tahap tidak boleh dilewati: setelah ada tahap kosong, tahap berikutnya tidak boleh diisi. Pesan: "Tahap tidak boleh dilewati: isi tahap secara berurutan dari atas."
           if (kosong) { return 'Tahap tidak boleh dilewati: isi tahap secara berurutan dari atas.'; }
+          // Satu jabatan hanya boleh muncul sekali dalam satu alur. Pesan: "Satu jabatan hanya boleh muncul sekali dalam satu alur."
           if (ids.indexOf(x) !== -1) { return 'Satu jabatan hanya boleh muncul sekali dalam satu alur.'; }
           ids.push(x);
         }
+        // Minimal harus ada 1 tahap. Pesan: "Alur minimal terdiri dari 1 tahap."
         return ids.length ? null : 'Alur minimal terdiri dari 1 tahap.';
       },
+      // Kirim daftar ID jabatan yang terisi (berurutan) ke server.
       onSubmit: (v) => {
         const ids = [];
         for (let i = 1; i <= jumlahTahap; i++) { if (v['tahap_' + i]) { ids.push(Number(v['tahap_' + i])); } }
@@ -906,6 +1004,7 @@
   }
 
   /* ==================================================================
+     // MENU 5: PENUGASAN SATPAM. Muat daftar satpam dan penugasan gedungnya.
      5. PENUGASAN SATPAM (satpam_gedung)
      ================================================================== */
   async function renderSatpam() {
@@ -920,8 +1019,10 @@
     gambarSatpam();
   }
 
+  // Kontrol pencarian untuk tabel penugasan satpam.
   let fSatpam = null;
 
+  // Gambar tabel satpam beserta gedung tugasnya; satpam tanpa gedung diberi peringatan "Belum bertugas".
   function gambarSatpam() {
     const box = $('#tbl-satpam-gedung');
     const q = fSatpam ? fSatpam.value : '';
@@ -954,6 +1055,7 @@
       </table>`;
   }
 
+  // Form atur gedung tugas satpam: satu checkbox per gedung aktif.
   function formSatpam(idUser) {
     const s = store.satpamList.find((x) => x.id_user === String(idUser));
     if (!s) { return; }
@@ -971,6 +1073,7 @@
       subtitle: `${s.nama_lengkap} (${s.email})`,
       message: 'Centang gedung yang dijaga satpam ini. Satpam hanya melihat jadwal dan memvalidasi QR untuk gedung tugasnya.',
       fields, values,
+      // Kirim daftar ID gedung yang dicentang untuk satpam ini.
       onSubmit: (v) => API.simpanSatpamGedung(s.id_user, gedungAktif.filter((g) => v['g_' + g.id_gedung]).map((g) => g.id_gedung)),
       onDone: () => { renderSatpam(); }
     });
@@ -981,11 +1084,13 @@
      Satu pendengar klik untuk semua tombol aksi di halaman admin (event delegation).
      Tombol di dalam modal ruangan ditangani onKlikRuangan.
      ------------------------------------------------------------------ */
+  // Satu listener klik untuk semua tombol [data-aksi] (event delegation); tombol di dalam modal ruangan ditangani onKlikRuangan sehingga dilewati di sini.
   document.addEventListener('click', (e) => {
     if (e.target.closest('#ruangan-overlay')) { return; }
     const el = e.target.closest('[data-aksi]');
     if (!el) { return; }
     const id = el.dataset.id;
+    // Pilih fungsi sesuai nilai data-aksi tombol yang diklik.
     switch (el.dataset.aksi) {
       case 'tambah-gedung': formGedung(null); break;
       case 'edit-gedung': formGedung(id); break;
@@ -1006,6 +1111,7 @@
     }
   });
 
+  // Fungsi yang dibuka ke halaman admin lewat objek global (dipanggil oleh skrip inline halaman).
   global.renderKelolaGedung = renderKelolaGedung;
   global.renderDashGedung = renderDashGedung;
   global.renderMaster = renderMaster;

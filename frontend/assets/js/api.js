@@ -10,36 +10,46 @@
 (function (global) {
   'use strict';
 
+  // Lokasi file script ini; dipakai untuk menghitung alamat backend dan halaman login secara relatif.
   const SCRIPT_SRC = (document.currentScript && document.currentScript.src) || global.location.href;
   const BACKEND = new URL('../../../backend/', SCRIPT_SRC).href;     // .../backend/
   const BASE = BACKEND + 'api/';                                     // .../backend/api/
   const LOGIN_URL = new URL('../../login.html', SCRIPT_SRC).href;    // .../frontend/login.html
 
+  // Pembuat objek error standar: {status:"error", message}.
   const err = (message) => ({ status: 'error', message });
+  // Ubah objek Date menjadi teks YYYY-MM-DD (memakai waktu lokal, bukan UTC).
   const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  // Susun query string dari objek; nilai kosong/undefined/null dilewati dan nilai di-encode.
   const qs = (obj) => Object.keys(obj)
     .filter((k) => obj[k] !== undefined && obj[k] !== null && obj[k] !== '')
     .map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(obj[k])).join('&');
 
   // kode_verifikasi (UUID) per id_reservasi; sumbernya kolom qr_code_surat dari backend
+  // Penyimpanan sementara: id reservasi -> kode verifikasi (UUID) untuk membuat link/QR surat.
   const kodeById = {};
   const simpanKode = (rows) => (rows || []).forEach((r) => { if (r && r.qr_code_surat) kodeById[String(r.id_reservasi)] = r.qr_code_surat; });
 
+  // Fungsi dasar pemanggil API (fetch) dengan cookie sesi. Selalu mengembalikan objek JSON, tidak pernah melempar error.
   async function call(path, opts) {
     try {
       const res = await fetch(BASE + path, Object.assign({ credentials: 'include' }, opts || {}));
       const text = await res.text();
       let json;
+      // Validasi respons: bila bukan JSON valid, kembalikan pesan "Respon server tidak valid."
       try { json = JSON.parse(text); } catch (e) { return err('Respon server tidak valid.'); }
+      // Bila server membalas 401 (sesi habis/belum login), hapus sesi lokal dan paksa kembali ke halaman login.
       if (res.status === 401) {                       // sesi PHP habis / belum login -> paksa login ulang
         if (global.Auth) global.Auth.logout();
         global.location.replace(LOGIN_URL);
       }
       return json;
+    // Server tidak dapat dihubungi: kembalikan pesan error koneksi.
     } catch (e) {
       return err('Tidak dapat terhubung ke server backend.');
     }
   }
+  // Helper GET (parameter jadi query string) dan POST JSON.
   const getJson = (path, params) => call(path + (params ? '?' + qs(params) : ''));
   const postJson = (path, body) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -47,16 +57,19 @@
   // hanya memakai kode verifikasi (UUID), bukan nomor urut yang mudah ditebak.
   // Dibentuk dari alamat situs yang sedang dipakai, sehingga saat QR dipindai HP langsung membuka browser ke halaman itu.
   const VERIF_PAGE = new URL('../../pages/verifikasi.html', SCRIPT_SRC).href;        // .../frontend/pages/verifikasi.html
+  // Buat link verifikasi surat dari kode UUID; bila kode belum ada, hasilnya "#".
   function verifyUrl(id) {
     const kode = kodeById[String(id)];
     return kode ? VERIF_PAGE + '?id=' + encodeURIComponent(kode) : '#';
   }
+  // URL gambar QR code (layanan qrserver.com) yang isinya link verifikasi surat.
   function qrUrl(id) {
     return 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' + encodeURIComponent(verifyUrl(id));
   }
 
   /* ================= PENGAJU ================= */
 
+  // Ambil riwayat pengajuan mahasiswa; nama kolom log disesuaikan dengan yang dipakai tampilan.
   async function riwayatReservasi() {
     const res = await getJson('mahasiswa/riwayat_reservasi.php');
     if (res.status !== 'success') return res;
@@ -70,6 +83,7 @@
 
   // p: { nama_acara, deskripsi, tgl_mulai, tgl_selesai, jam_mulai, jam_selesai, penanggung_jawab_nama/nim/kontak,
   //      tempat: [{ id_gedung, id_ruangan }], fasilitas_id: [12, 15, ...] (id tabel fasilitas), file }   -> multipart/form-data ke buat_reservasi.php
+  // Kirim pengajuan baru sebagai multipart/form-data. Data teks di-trim; tanggal selesai default = tanggal mulai.
   async function buatReservasi(p) {
     const fd = new FormData();
     fd.append('nama_acara', (p.nama_acara || '').trim());
@@ -81,18 +95,23 @@
     fd.append('penanggung_jawab_nama', (p.penanggung_jawab_nama || '').trim());
     fd.append('penanggung_jawab_nim', (p.penanggung_jawab_nim || '').trim());
     fd.append('penanggung_jawab_kontak', (p.penanggung_jawab_kontak || '').trim());
+    // Kirim tiap tempat (gedung + ruangan opsional) sebagai array tempat[i][...].
     (p.tempat || []).forEach((t, i) => {
       fd.append('tempat[' + i + '][id_gedung]', t.id_gedung);
       if (t.id_ruangan) fd.append('tempat[' + i + '][id_ruangan]', t.id_ruangan);
     });
     (p.fasilitas_id || []).forEach((id, i) => fd.append('fasilitas_id[' + i + ']', id));   // relasi reservasi_fasilitas (Toilet, Proyektor, ...)
+    // File proposal hanya dikirim bila ada (bisa opsional tergantung gedung).
     if (p.file) fd.append('file_proposal', p.file);
     return call('mahasiswa/buat_reservasi.php', { method: 'POST', body: fd });
   }
 
   // multipart/form-data: id_reservasi, file, catatan_revisi
+  // Kirim revisi proposal ke approver.
   async function kirimRevisi(p) {
+    // Validasi: ID pengajuan wajib ada. Pesan: "ID pengajuan tidak valid."
     if (!p || !p.id_reservasi) return err('ID pengajuan tidak valid.');
+    // Validasi: berkas revisi wajib diunggah. Pesan: "Berkas proposal revisi wajib diunggah!"
     if (!p.file) return err('Berkas proposal revisi wajib diunggah!');
     const fd = new FormData();
     fd.append('id_reservasi', p.id_reservasi);
@@ -102,12 +121,15 @@
   }
 
   // p: { id_reservasi, alasan } -> POST mahasiswa/batalkan_reservasi.php
+  // Batalkan pengajuan oleh pengaju (alasan opsional).
   async function batalkanReservasi(p) {
+    // Validasi: ID pengajuan wajib ada. Pesan: "ID pengajuan tidak valid."
     if (!p || !p.id_reservasi) return err('ID pengajuan tidak valid.');
     return postJson('mahasiswa/batalkan_reservasi.php', { id_reservasi: p.id_reservasi, alasan: (p.alasan || '').trim() });
   }
 
   // Template surat peminjaman (.docx). Sukses: { status: 'success', blob }; gagal: { status: 'error', message }
+  // Unduh template surat (.docx); berhasil bila server membalas file Word, selain itu dicoba dibaca sebagai pesan error JSON.
   async function unduhTemplate() {
     try {
       const res = await fetch(BASE + 'mahasiswa/download_template.php', { credentials: 'include', cache: 'no-store' });
@@ -131,6 +153,7 @@
 
   // id_ruangan: satu id, array id (beberapa ruangan sekaligus), atau kosong (= seluruh gedung)
   // fasilitas_id (opsional): daftar id fasilitas terpilih; yang terikat lokasi (Toilet ...) ikut diperiksa bentrok
+  // Cek bentrok/ketersediaan untuk rentang tanggal-jam; ruangan boleh satu id, banyak id, atau kosong (gedung utuh).
   async function cekKetersediaan(id_gedung, tgl_mulai, tgl_selesai, jam_mulai, jam_selesai, id_ruangan, fasilitas_id) {
     const daftar = Array.isArray(id_ruangan) ? id_ruangan : (id_ruangan ? [id_ruangan] : []);
     return getJson('mahasiswa/cek_ketersediaan.php', {
@@ -162,14 +185,20 @@
   }
 
   // JSON: { id_reservasi, action: approve|revision|reject, catatan }
+  // Proses keputusan approver: approve / reject / revision.
   async function prosesApproval({ id_reservasi, action, catatan }) {
+    // Validasi 1: ID pengajuan dan aksi wajib ada. Pesan: "Data tidak lengkap."
     if (!id_reservasi || !action) return err('Data tidak lengkap.');
     const act = String(action).toLowerCase();
+    // Validasi 2: aksi hanya boleh approve, reject, atau revision. Pesan: "Aksi tidak valid."
     if (!['approve', 'reject', 'revision'].includes(act)) return err('Aksi tidak valid.');
     const note = (catatan || '').trim();
+    // Validasi 3: meminta revisi wajib menyertakan catatan. Pesan: "Catatan wajib diisi saat meminta revisi."
     if (act === 'revision' && !note) return err('Catatan wajib diisi saat meminta revisi.');
+    // Validasi 4: menolak pengajuan wajib menyertakan catatan. Pesan: "Catatan wajib diisi saat menolak pengajuan."
     if (act === 'reject' && !note) return err('Catatan wajib diisi saat menolak pengajuan.');
     const res = await postJson('approver/proses_approval.php', { id_reservasi, action: act, catatan: note });
+    // Bila disetujui dan server mengirim kode verifikasi, simpan untuk link/QR surat.
     if (res.status === 'success' && res.kode_verifikasi) kodeById[String(id_reservasi)] = res.kode_verifikasi;
     return res;
   }
@@ -186,12 +215,14 @@
     return res;
   }
 
+  // Satpam memindai kode QR (kode verifikasi) untuk memeriksa keabsahan surat izin.
   async function scanQR(kode) {
     return getJson('satpam/scan_qr.php', { kode: String(kode || '').trim() });
   }
 
   /* ================= ADMIN ================= */
 
+  // Data dashboard admin; kolom posisi_approval disalin ke nama_tahap_sekarang untuk tampilan.
   async function dashboardAdmin() {
     const res = await getJson('admin/dashboard_admin.php');
     if (res.status === 'success') {
@@ -201,6 +232,7 @@
     return res;
   }
 
+  // Ambil daftar gedung (admin) dan rapikan formatnya: ID jadi angka, kode gedung dibuat dari nama, wajib_proposal diubah menjadi boolean.
   async function getGedung() {
     const res = await getJson('admin/get_gedung.php');
     if (res.status !== 'success') return res;
@@ -219,6 +251,7 @@
   }
 
   // JSON: { id_gedung, status_operasional: 'Aktif' | 'Nonaktif' }
+  // Ubah status operasional gedung (Aktif/Nonaktif).
   async function updateStatusGedung(p) {
     return postJson('admin/update_status_gedung.php', p);
   }
@@ -334,7 +367,9 @@
   // p: { nama_lengkap, email, role (mahasiswa|approver|satpam|admin), password,
   //      mahasiswa: nama_organisasi, id_dosen_pembimbing
   //      approver : id_jabatan, id_jurusan (hanya untuk jabatan ber-cakupan jurusan) }
+  // Tambah akun baru oleh admin.
   async function tambahUser(p) {
+    // Validasi: nama, email, password, dan role wajib ada. Pesan: "Data akun belum lengkap."
     if (!p || !p.nama_lengkap || !p.email || !p.password || !p.role) return err('Data akun belum lengkap.');
     return postJson('admin/tambah_user.php', p);
   }
@@ -346,6 +381,7 @@
     return postJson('auth/profile.php?action=update', p || {});
   }
 
+  // Ambil data verifikasi publik (tanpa login) berdasarkan kode UUID dari QR.
   async function getVerifikasi(kode) {
     try {
       const res = await fetch(BACKEND + 'public/get_verifikasi.php?id=' + encodeURIComponent(kode), { credentials: 'include' });
@@ -355,6 +391,7 @@
     }
   }
 
+  // Fungsi yang dibuka ke halaman lain lewat objek global API.
   global.API = {
     ymd, verifyUrl, qrUrl, BACKEND,
     riwayatReservasi, buatReservasi, kirimRevisi, batalkanReservasi, listGedungAktif, fasilitasGedung, cekKetersediaan, jadwalAcara, tanggalTerpesan, unduhTemplate,
