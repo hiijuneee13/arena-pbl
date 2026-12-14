@@ -24,6 +24,7 @@ DROP VIEW IF EXISTS v_log_approval       CASCADE;
 DROP VIEW IF EXISTS v_proposal_reservasi CASCADE;
 DROP VIEW IF EXISTS v_tempat_reservasi   CASCADE;
 DROP VIEW IF EXISTS v_reservasi          CASCADE;
+DROP VIEW IF EXISTS v_peta_gedung        CASCADE;
 
 
 -- ---------------------------------------------------------------------
@@ -419,3 +420,25 @@ SELECT
     l.waktu                               AS waktu_asli
 FROM log_aktivitas l
 LEFT JOIN users u ON u.id = l.user_id;
+
+
+
+
+CREATE OR REPLACE VIEW v_peta_gedung AS
+SELECT
+  g.id AS gedung_id,
+  g.nama AS nama_gedung,
+  ST_AsGeoJSON(g.area_poligon) AS geojson,
+  ST_Y(COALESCE(g.titik_pusat, ST_Centroid(g.area_poligon))) AS lat,
+  ST_X(COALESCE(g.titik_pusat, ST_Centroid(g.area_poligon))) AS lng,
+  (
+    SELECT COUNT(*)
+    FROM ruangan r
+    WHERE r.gedung_id = g.id
+      AND r.is_active = TRUE
+  ) AS total_ruangan
+FROM gedung g
+WHERE g.is_active = TRUE
+  AND g.area_poligon IS NOT NULL;
+
+COMMIT;

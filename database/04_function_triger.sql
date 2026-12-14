@@ -29,6 +29,7 @@ DROP FUNCTION IF EXISTS fn_ruangan_tersedia(INTEGER, TIMESTAMPTZ, TIMESTAMPTZ);
 DROP FUNCTION IF EXISTS fn_cek_bentrok(INTEGER, INTEGER, TIMESTAMPTZ, TIMESTAMPTZ, INTEGER);
 DROP FUNCTION IF EXISTS fn_proses_approval(INTEGER, INTEGER, TEXT, TEXT);
 DROP FUNCTION IF EXISTS fn_cari_verifikasi(TEXT);
+DROP FUNCTION IF EXISTS fn_sync_titik_pusat();
 
 
 -- =====================================================================
@@ -626,3 +627,25 @@ LANGUAGE sql STABLE AS $$
        OR (btrim(p_kode) ~ '^[0-9]{1,9}$'
            AND v.id_reservasi::text = btrim(p_kode));
 $$;
+
+
+-- 7. TRIGGER SINKRONISASI TITIK PUSAT & VIEW PETA GEOJSON (LEAFLET)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_sync_titik_pusat()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.area_poligon IS NOT NULL THEN
+    NEW.titik_pusat := ST_Centroid(NEW.area_poligon);
+  ELSE
+    NEW.titik_pusat := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_sync_titik_pusat ON gedung;
+CREATE TRIGGER trg_sync_titik_pusat
+BEFORE INSERT OR UPDATE OF area_poligon ON gedung
+FOR EACH ROW
+EXECUTE FUNCTION fn_sync_titik_pusat();
+
