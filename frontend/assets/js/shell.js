@@ -327,7 +327,7 @@
   /* ---------- Kontak bantuan: Gmail (app/web) & WhatsApp dengan template ---------- */
   // Kontak bantuan (email dan WhatsApp admin). Ubah di sini bila kontak resmi berganti.
   // UBAH DI SINI saat alamat/nomor resmi sudah ada.
-  const HELP_CONTACT = { email: 'admin@arena.ac.id', wa: '6285714410705' };   // wa: format internasional (62...), tanpa 0 / + / spasi
+  const HELP_CONTACT = { email: 'sarprass.polinema@gmail.com', wa: '6285714410705' };   // wa: format internasional (62...), tanpa 0 / + / spasi
   // Daftar jenis kendala pada menu Bantuan; dipakai untuk mengisi template pesan otomatis.
   const HELP_CATEGORIES = [
     { label: 'Tidak bisa masuk / lupa kata sandi', short: 'Kendala Login' },
