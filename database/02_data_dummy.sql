@@ -1,170 +1,141 @@
--- QUERY TRUNCATED
 -- ============================================================================
--- SEED DATA REALISTIS POLITEKNIK NEGERI MALANG (POLINEMA)
--- Password seluruh akun: password123
+-- ARENA - EKSTENSI, TRIGGER, VIEW & DATA SPASIAL POSTGIS (27 LOKASI POLINEMA)
 -- ============================================================================
 
--- 1. Jurusan (7 Jurusan Resmi di Polinema)
-INSERT INTO jurusan (id, nama) VALUES
-  (1, 'Teknologi Informasi'),
-  (2, 'Teknik Elektro'),
-  (3, 'Teknik Mesin'),
-  (4, 'Teknik Sipil'),
-  (5, 'Teknik Kimia'),
-  (6, 'Akuntansi'),
-  (7, 'Administrasi Niaga');
+BEGIN;
 
--- 2. Jabatan
-INSERT INTO jabatan (id, nama, cakupan) VALUES
-  (1, 'Dosen Pembimbing',      'organisasi'),
-  (2, 'Ketua BEM',             'global'),
-  (3, 'Ketua Jurusan',         'jurusan'),
-  (4, 'Wakil Direktur III',    'global');
+-- 1. Aktifkan Ekstensi PostGIS
+CREATE EXTENSION IF NOT EXISTS postgis;
 
--- 3. Users
-INSERT INTO users (id, username, email, password_hash, nama, role) VALUES
-  -- Admin
-  (1,  'admin_sarpras',  'sarpras@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Admin Sarpras Polinema',       'admin'),
+-- 2. Tambah Kolom Geometri & Spatial Index pada Tabel Gedung
+ALTER TABLE gedung
+  ADD COLUMN IF NOT EXISTS area_poligon GEOMETRY(Polygon, 4326) NULL,
+  ADD COLUMN IF NOT EXISTS titik_pusat  GEOMETRY(Point, 4326)   NULL;
 
-  -- Pengaju (OKI: Himpunan Mahasiswa Jurusan & UKM Polinema)
-  (2,  'hmti_polinema',  'hmti@student.polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HMTI Polinema',                'pengaju'),
-  (3,  'hme_polinema',   'hme@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HME Polinema',                 'pengaju'),
-  (4,  'hmm_polinema',   'hmm@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HMM Polinema',                 'pengaju'),
-  (5,  'hms_polinema',   'hms@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'HMS Polinema',                 'pengaju'),
-  (6,  'ukm_rispol',     'rispol@student.polinema.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'UKM Riset Polinema (RISPOL)',  'pengaju'),
-  (7,  'ukm_wri',        'wri@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Workshop Riset Informatika',   'pengaju'),
-  (8,  'ukm_opa',        'ganendra@student.polinema.ac.id','$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'UKM OPA Ganendra Giri',        'pengaju'),
+CREATE INDEX IF NOT EXISTS idx_gedung_area_poligon ON gedung USING GIST (area_poligon);
+CREATE INDEX IF NOT EXISTS idx_gedung_titik_pusat  ON gedung USING GIST (titik_pusat);
 
-  -- Approver: Dosen Pembimbing (dospem1 .. dospem7)
-  (9,  'dospem1',        'dospem1@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 1 (HMTI)',    'approver'),
-  (10, 'dospem2',        'dospem2@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 2 (HME)',     'approver'),
-  (11, 'dospem3',        'dospem3@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 3 (HMM)',     'approver'),
-  (12, 'dospem4',        'dospem4@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 4 (HMS)',     'approver'),
-  (13, 'dospem5',        'dospem5@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 5 (RISPOL)',  'approver'),
-  (14, 'dospem6',        'dospem6@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 6 (WRI)',     'approver'),
-  (15, 'dospem7',        'dospem7@polinema.ac.id',        '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Dosen Pembimbing 7 (OPA)',     'approver'),
+-- 3. Trigger Otomatis Hitung Titik Pusat (Centroid) dari Poligon
+CREATE OR REPLACE FUNCTION fn_sync_titik_pusat()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.area_poligon IS NOT NULL THEN
+    NEW.titik_pusat := ST_Centroid(NEW.area_poligon);
+  ELSE
+    NEW.titik_pusat := NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
-  -- Approver: Pejabat Struktural & BEM
-  (16, 'ketua_bem',      'bem@student.polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Presiden BEM Polinema',        'approver'),
-  (17, 'kajur_jti',      'kajur.jti@polinema.ac.id',      '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan JTI',            'approver'),
-  (18, 'kajur_elektro',  'kajur.elektro@polinema.ac.id',  '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan Teknik Elektro', 'approver'),
-  (19, 'kajur_mesin',    'kajur.mesin@polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan Teknik Mesin',   'approver'),
-  (20, 'kajur_sipil',    'kajur.sipil@polinema.ac.id',    '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Ketua Jurusan Teknik Sipil',   'approver'),
-  (21, 'wadir3',         'wadir3@polinema.ac.id',         '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Wakil Direktur III',           'approver'),
+DROP TRIGGER IF EXISTS trg_sync_titik_pusat ON gedung;
+CREATE TRIGGER trg_sync_titik_pusat
+BEFORE INSERT OR UPDATE OF area_poligon ON gedung
+FOR EACH ROW
+EXECUTE FUNCTION fn_sync_titik_pusat();
 
-  -- Satpam (Berbasis Akun Pos Jaga per Area/Gedung)
-  (22, 'pos_satpam_sipil',   'pos.sipil@polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Gedung Sipil & JTI', 'satpam'),
-  (23, 'pos_satpam_graha',   'pos.graha@polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Graha & Aula',       'satpam'),
-  (24, 'pos_satpam_bengkel', 'pos.bengkel@polinema.ac.id', '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Area Mesin & Elektro','satpam'),
-  (25, 'pos_satpam_utama',   'pos.utama@polinema.ac.id',   '$2y$10$01bSKD0QhyRIA6gj1d7v1ePaohxEAPQQjfN1bZjNQHHtrmGggpQIO', 'Pos Satpam Gerbang Utama & AS', 'satpam');
+-- 4. View Peta GeoJSON untuk Leaflet.js
+CREATE OR REPLACE VIEW v_peta_gedung AS
+SELECT
+  g.id AS gedung_id,
+  g.nama AS nama_gedung,
+  ST_AsGeoJSON(g.area_poligon) AS geojson,
+  ST_Y(COALESCE(g.titik_pusat, ST_Centroid(g.area_poligon))) AS lat,
+  ST_X(COALESCE(g.titik_pusat, ST_Centroid(g.area_poligon))) AS lng,
+  (
+    SELECT COUNT(*)
+    FROM ruangan r
+    WHERE r.gedung_id = g.id
+      AND r.is_active = TRUE
+  ) AS total_ruangan
+FROM gedung g
+WHERE g.is_active = TRUE
+  AND g.area_poligon IS NOT NULL;
 
--- 4. Approver
-INSERT INTO approver (user_id, jabatan_id, jurusan_id) VALUES
-  -- Dospem (cakupan organisasi -> jurusan_id NULL)
-  (9,  1, NULL),
-  (10, 1, NULL),
-  (11, 1, NULL),
-  (12, 1, NULL),
-  (13, 1, NULL),
-  (14, 1, NULL),
-  (15, 1, NULL),
-  -- Ketua BEM (global)
-  (16, 2, NULL),
-  -- Kajur (cakupan jurusan -> terikat jurusan_id)
-  (17, 3, 1),
-  (18, 3, 2),
-  (19, 3, 3),
-  (20, 3, 4),
-  -- Wadir III (global)
-  (21, 4, NULL);
+-- 5. Update 27 Poligon Spasial Gedung & Fasilitas Polinema
+-- id = 1: Gedung Sipil (JTI)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6144757,-7.9437903],[112.6142457,-7.943677],[112.6143158,-7.9435173],[112.6144409,-7.9435551],[112.6145534,-7.9433954],[112.6146446,-7.9434479],[112.6145619,-7.9436181],[112.6146319,-7.9436728],[112.6147889,-7.9435635],[112.6148717,-7.9436286],[112.6147359,-7.9438073],[112.614791,-7.9438787],[112.6149862,-7.9437884],[112.615052,-7.9438724],[112.6148992,-7.9440195],[112.6149332,-7.9440784],[112.6151302,-7.9440025],[112.6151833,-7.9441034],[112.6149732,-7.9443009],[112.6149753,-7.9443766],[112.6148396,-7.9443976],[112.614723,-7.9440742],[112.6144757,-7.9437903]]]}'), 4326) WHERE id = 1;
 
--- 5. Satpam
-INSERT INTO satpam (user_id) VALUES
-  (22),
-  (23),
-  (24),
-  (25);
+-- id = 2: Gedung Sipil (JTS)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6144757,-7.9437903],[112.6142457,-7.943677],[112.6143158,-7.9435173],[112.6144409,-7.9435551],[112.6145534,-7.9433954],[112.6146446,-7.9434479],[112.6145619,-7.9436181],[112.6146319,-7.9436728],[112.6147889,-7.9435635],[112.6148717,-7.9436286],[112.6147359,-7.9438073],[112.614791,-7.9438787],[112.6149862,-7.9437884],[112.615052,-7.9438724],[112.6148992,-7.9440195],[112.6149332,-7.9440784],[112.6151302,-7.9440025],[112.6151833,-7.9441034],[112.6149732,-7.9443009],[112.6149753,-7.9443766],[112.6148396,-7.9443976],[112.614723,-7.9440742],[112.6144757,-7.9437903]]]}'), 4326) WHERE id = 2;
 
--- 6. Organisasi
-INSERT INTO organisasi (user_id, nama, dosen_pembimbing_id) VALUES
-  (2, 'Himpunan Mahasiswa Teknologi Informasi (HMTI)', 9),
-  (3, 'Himpunan Mahasiswa Elektro (HME)',              10),
-  (4, 'Himpunan Mahasiswa Mesin (HMM)',                11),
-  (5, 'Himpunan Mahasiswa Sipil (HMS)',                12),
-  (6, 'UKM Riset Polinema (RISPOL)',                   13),
-  (7, 'Workshop Riset Informatika (WRI)',              14),
-  (8, 'UKM OPA Ganendra Giri',                         15);
+-- id = 3: Gedung Teknik Elektro (AG)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6154251,-7.9466372],[112.6152919,-7.9468128],[112.6156441,-7.9470647],[112.6157797,-7.9468843],[112.6154251,-7.9466372]]]}'), 4326) WHERE id = 3;
 
--- 7. Gedung (Nama Gedung Asli Polinema)
-INSERT INTO gedung (id, nama, jurusan_id, jam_buka, jam_tutup, wajib_proposal) VALUES
-  (1, 'Gedung Teknik Sipil (Lantai 5-8 JTI)', 1,    '07:00', '21:00', TRUE),
-  (2, 'Gedung Teknik Sipil (Lantai 1-4)',     4,    '07:00', '21:00', TRUE),
-  (3, 'Gedung Teknik Elektro (AG/AH)',        2,    '07:00', '21:00', TRUE),
-  (4, 'Gedung Teknik Mesin (AI/AJ)',          3,    '07:00', '21:00', TRUE),
-  (5, 'Graha Polinema',                       NULL, '07:00', '22:00', TRUE),
-  (6, 'Gedung AA (Auditorium & Ruang Rapat)', NULL, '07:00', '21:00', TRUE),
-  (7, 'Gedung AS (Pusat Kegiatan Mahasiswa)', NULL, '07:00', '22:00', FALSE);
+-- id = 4: Gedung Teknik Mesin (JTM)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6134069,-7.9432089],[112.613536,-7.9436779],[112.6137621,-7.9436055],[112.6138643,-7.9437156],[112.6140111,-7.9436108],[112.6139594,-7.9435418],[112.6139175,-7.9434687],[112.6138945,-7.9433976],[112.614,-7.9433696],[112.6140256,-7.9434556],[112.6141121,-7.9434336],[112.6140184,-7.9431003],[112.6139348,-7.9431181],[112.6139487,-7.9431831],[112.6138476,-7.9432007],[112.6138193,-7.9430924],[112.6138193,-7.9429282],[112.6136738,-7.9428902],[112.6136575,-7.9429182],[112.6136423,-7.9430182],[112.613666,-7.9431378],[112.6134069,-7.9432089]]]}'), 4326) WHERE id = 4;
 
--- 8. Lantai
-INSERT INTO lantai (id, gedung_id, nomor) VALUES
-  -- Gedung Sipil JTI (gedung_id = 1)
-  (1,  1, 5),
-  (2,  1, 6),
-  (3,  1, 7),
-  (4,  1, 8),
-  -- Gedung Sipil (gedung_id = 2)
-  (5,  2, 1),
-  (6,  2, 2),
-  (7,  2, 3),
-  -- Gedung Elektro (gedung_id = 3)
-  (8,  3, 1),
-  (9,  3, 2),
-  -- Gedung Mesin (gedung_id = 4)
-  (10, 4, 1),
-  (11, 4, 2),
-  -- Graha Polinema (gedung_id = 5)
-  (12, 5, 1),
-  (13, 5, 2),
-  -- Gedung AA (gedung_id = 6)
-  (14, 6, 1),
-  (15, 6, 2),
-  -- Gedung AS (gedung_id = 7)
-  (16, 7, 1),
-  (17, 7, 2);
+-- id = 5: Graha Polinema (Grapol)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6164649,-7.9466832],[112.6166618,-7.9468185],[112.6167124,-7.9468217],[112.6167729,-7.9468658],[112.6167624,-7.9468834],[112.6169745,-7.9470261],[112.6170098,-7.9469665],[112.6170447,-7.9469622],[112.6170742,-7.9470151],[112.6171423,-7.9469784],[112.6171982,-7.9469248],[112.61724,-7.946853],[112.617262,-7.9467794],[112.6172657,-7.9466778],[112.6172569,-7.9466202],[112.6172343,-7.9465716],[112.6167345,-7.9462393],[112.6167231,-7.9462725],[112.6167021,-7.9462736],[112.6166892,-7.9462256],[112.6165671,-7.9462799],[112.6164802,-7.9463662],[112.6164414,-7.9464718],[112.6164371,-7.9466011],[112.6164917,-7.9465922],[112.6165169,-7.9466211],[112.6164856,-7.9466423],[112.6164649,-7.9466832]]]}'), 4326) WHERE id = 5;
 
--- 9. Ruangan (Penamaan Kelas, Lab, dan Aula Khas Polinema)
-INSERT INTO ruangan (id, gedung_id, lantai_id, nama, kapasitas) VALUES
-  -- Gedung Sipil JTI (gedung_id = 1)
-  (1,  1, 1,  'RT.01 (Ruang Teori 5.1)',        40),
-  (2,  1, 1,  'LPR.01 (Lab Pemrograman 1)',     36),
-  (3,  1, 2,  'RT.05 (Ruang Teori 6.1)',        40),
-  (4,  1, 2,  'LSI.01 (Lab Sistem Informasi)',   36),
-  (5,  1, 3,  'LJK.01 (Lab Jaringan Komputer)',  36),
-  (6,  1, 3,  'Ruang Rapat JTI Lt. 7',          30),
-  (7,  1, 4,  'Auditorium JTI Lt. 8',           120),
+-- id = 8: Gedung (AB)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6160654,-7.9460803],[112.6158141,-7.946413],[112.6159985,-7.946544],[112.6162465,-7.9462113],[112.6160654,-7.9460803]]]}'), 4326) WHERE id = 8;
 
-  -- Gedung Sipil (gedung_id = 2)
-  (8,  2, 5,  'RS.101 (Ruang Kelas Sipil)',     40),
-  (9,  2, 6,  'Lab Uji Bahan & Beton',          30),
-  (10, 2, 7,  'Aula Teknik Sipil Lt. 3',        100),
+-- id = 9: Gedung (AC)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.615754,-7.9458494],[112.6155349,-7.9461516],[112.615695,-7.9462625],[112.615914,-7.9459635],[112.615754,-7.9458494]]]}'), 4326) WHERE id = 9;
 
-  -- Gedung Elektro (gedung_id = 3)
-  (11, 3, 8,  'AG.101 (Ruang Teori Elektro)',   40),
-  (12, 3, 9,  'AH.202 (Lab Sistem Kontrol)',    30),
+-- id = 10: Gedung (AD)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6155185,-7.945702],[112.615284,-7.9460355],[112.615473,-7.9461657],[112.6157082,-7.945835],[112.6155185,-7.945702]]]}'), 4326) WHERE id = 10;
 
-  -- Gedung Mesin (gedung_id = 4)
-  (13, 4, 10, 'AI.101 (Ruang Teori Mesin)',     40),
-  (14, 4, 11, 'AJ.201 (Lab CAD/CAM)',           30),
+-- id = 11: Gedung (AE)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6152592,-7.9460925],[112.6151224,-7.9462767],[112.6154489,-7.946513],[112.615587,-7.9463277],[112.6152592,-7.9460925]]]}'), 4326) WHERE id = 11;
 
-  -- Graha Polinema (gedung_id = 5)
-  (15, 5, 12, 'Main Hall Graha Polinema',       1500),
-  (16, 5, 12, 'Selasar Barat Graha',            200),
-  (17, 5, 13, 'Ruang VIP Graha Lt. 2',          50),
+-- id = 12: Open Theater (Grater)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.615492,-7.94648],[112.6155791,-7.9463677],[112.615613,-7.9463932],[112.6156833,-7.9463807],[112.6157365,-7.9463933],[112.6157721,-7.9464149],[112.6158037,-7.9464509],[112.6158195,-7.9464941],[112.6158245,-7.9465364],[112.6158185,-7.9465846],[112.6157835,-7.9466374],[112.6157339,-7.9466695],[112.6156853,-7.9466799],[112.6156468,-7.9466772],[112.6156077,-7.9466595],[112.6155677,-7.9466276],[112.6155442,-7.9465834],[112.615518,-7.9464972],[112.615492,-7.94648]]]}'), 4326) WHERE id = 12;
 
-  -- Gedung AA (gedung_id = 6)
-  (18, 6, 14, 'Lobby Utama Gedung AA',          100),
-  (19, 6, 15, 'Auditorium Gedung AA Lt. 2',     250),
+-- id = 13: Lapangan Mini Soccer (Minsoc)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6155219,-7.9475437],[112.6159174,-7.9470595],[112.6164807,-7.9473858],[112.6160725,-7.9479395],[112.6155219,-7.9475437]]]}'), 4326) WHERE id = 13;
 
-  -- Gedung AS / Kesekretariatan OKI (gedung_id = 7)
-  (20, 7, 16, 'Aula Gedung AS Lt. 1',           150),
-  (21, 7, 17, 'Ruang Sidang BEM / DPM Lt. 2',   60);
+-- id = 14: Lapangan Upacara (L.Upacara)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6165664,-7.9468957],[112.6171098,-7.947242],[112.616916,-7.9475457],[112.6163951,-7.9471699],[112.6165664,-7.9468957]]]}'), 4326) WHERE id = 14;
+
+-- id = 15: Gedung Teknik Elektro (AH)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6152099,-7.9468754],[112.6150771,-7.9470487],[112.6154968,-7.9473522],[112.6156245,-7.9471789],[112.6152099,-7.9468754]]]}'), 4326) WHERE id = 15;
+
+-- id = 16: Gedung (AF)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6149716,-7.9463042],[112.6148456,-7.9464768],[112.6151815,-7.9467264],[112.615314,-7.9465547],[112.6149716,-7.9463042]]]}'), 4326) WHERE id = 16;
+
+-- id = 17: Gedung (AI)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6147537,-7.9448451],[112.614629,-7.9450051],[112.6149813,-7.9452704],[112.6151049,-7.9451138],[112.6147537,-7.9448451]]]}'), 4326) WHERE id = 17;
+
+-- id = 18: Gedung (AJ)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6150196,-7.9453861],[112.6146716,-7.9458426],[112.6148518,-7.9459802],[112.6151955,-7.9455152],[112.6150196,-7.9453861]]]}'), 4326) WHERE id = 18;
+
+-- id = 19: Gedung (AK)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6148046,-7.945263],[112.6144596,-7.9457018],[112.6146398,-7.945833],[112.6149745,-7.9453988],[112.6148046,-7.945263]]]}'), 4326) WHERE id = 19;
+
+-- id = 20: Gedung (AL)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.614574,-7.9450838],[112.6143494,-7.9453966],[112.6144196,-7.9454645],[112.6143541,-7.9455512],[112.6144477,-7.9456201],[112.6147596,-7.9452177],[112.614574,-7.9450838]]]}'), 4326) WHERE id = 20;
+
+-- id = 22: Gedung (AO)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6152531,-7.9474364],[112.6151197,-7.9476124],[112.6154513,-7.9478677],[112.6155889,-7.9476916],[112.6152531,-7.9474364]]]}'), 4326) WHERE id = 22;
+
+-- id = 23: Gedung (AP)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6152315,-7.9477314],[112.615086,-7.9479226],[112.6152818,-7.9480714],[112.6154273,-7.9478782],[112.6152315,-7.9477314]]]}'), 4326) WHERE id = 23;
+
+-- id = 24: Gedung (AQ)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6156722,-7.9478077],[112.6155137,-7.9480093],[112.6157253,-7.9481614],[112.6157886,-7.9480845],[112.6157986,-7.948095],[112.615768,-7.948135],[112.6159173,-7.9482375],[112.6160226,-7.9480936],[112.6158748,-7.9479906],[112.6158427,-7.9480338],[112.6158339,-7.9480243],[112.6158764,-7.9479652],[112.6156722,-7.9478077]]]}'), 4326) WHERE id = 24;
+
+-- id = 25: Gedung Aula Pertamina (Auper)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6143757,-7.9449539],[112.614187,-7.9452218],[112.6143488,-7.9453367],[112.614546,-7.9450717],[112.6143757,-7.9449539]]]}'), 4326) WHERE id = 25;
+
+-- id = 27: Gedung (AX)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6156353,-7.9454855],[112.6155454,-7.9456182],[112.6159082,-7.9458575],[112.6158974,-7.9458873],[112.6162635,-7.9461492],[112.6163446,-7.9460374],[112.6159769,-7.945775],[112.6159955,-7.9457256],[112.6156353,-7.9454855]]]}'), 4326) WHERE id = 27;
+
+-- id = 28: Mushola
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6153653,-7.9452928],[112.6153394,-7.9453279],[112.6153033,-7.9453914],[112.6153267,-7.9454058],[112.6152908,-7.9454684],[112.6153647,-7.9455105],[112.615401,-7.9454482],[112.615409,-7.9454536],[112.6154155,-7.9454418],[112.6155103,-7.945497],[112.6155519,-7.9454256],[112.6154584,-7.9453695],[112.615468,-7.9453536],[112.6154599,-7.9453496],[112.6155004,-7.9452787],[112.6154316,-7.9452392],[112.6153892,-7.9453084],[112.6153653,-7.9452928]]]}'), 4326) WHERE id = 28;
+
+-- id = 31: Lapangan Futsal (L.Futsal)
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6155088,-7.9481761],[112.6154206,-7.9483617],[112.6156604,-7.9484617],[112.6157417,-7.9482815],[112.6155088,-7.9481761]]]}'), 4326) WHERE id = 31;
+
+-- id = 32: Wall Climbing
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6145099,-7.9445165],[112.614858,-7.9445809],[112.6147267,-7.9447914],[112.6145624,-7.9449708],[112.6144319,-7.9448867],[112.6145238,-7.9447556],[112.6145099,-7.9445165]]]}'), 4326) WHERE id = 32;
+
+-- id = 33: Masjid Raya
+UPDATE gedung SET area_poligon = ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[112.6158581,-7.9482621],[112.616122,-7.9483702],[112.616089,-7.9484396],[112.6161331,-7.9484616],[112.6160423,-7.948648],[112.6159995,-7.9486282],[112.6159778,-7.9486761],[112.6157142,-7.9485653],[112.6158581,-7.9482621]]]}'), 4326) WHERE id = 33;
+
+UPDATE gedung
+SET titik_pusat = ST_Centroid(area_poligon)
+WHERE area_poligon IS NOT NULL;
+
+COMMIT;
