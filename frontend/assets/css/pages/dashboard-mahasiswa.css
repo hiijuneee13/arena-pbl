@@ -364,49 +364,66 @@
 .view[data-view="jadwal"] .card-title { font-size: 15px; margin-bottom: 6px; }
 .view[data-view="jadwal"] #sub-jadwal { font-size: 12.5px; margin: 2px 0 10px; }
 
-/* Pembungkus tabel: geser horizontal bila layar sempit (setara Tailwind overflow-x-auto), kolom tidak bertabrakan */
+/* Sidebar ringkas + jarak tepi kecil agar tabel mendapat ruang lebar (laptop/desktop) */
+@media (min-width: 1024px) {
+  .app { grid-template-columns: 220px minmax(0, 1fr); gap: 14px; padding: 12px; }
+  .sidebar { padding: 12px 10px; }
+  .main { padding-right: 0; }
+  .view[data-view="jadwal"] > .card { padding: 12px; }
+}
+
+/* Tabel jadwal (dipakai untuk "Hari Ini" dan "Tanggal Terpilih"). Geser horizontal hanya sebagai cadangan. */
 .table-wrap:has(#tbl-hari-ini) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-#tbl-hari-ini { width: 100%; min-width: 1080px; table-layout: auto; border-collapse: collapse; }
-#tbl-hari-ini th { padding: 8px 10px; font-size: 12px; white-space: nowrap; vertical-align: middle; letter-spacing: .01em; }
-#tbl-hari-ini td { padding: 12px 10px; font-size: 13px; line-height: 1.5; vertical-align: top; }
-#tbl-hari-ini th:first-child, #tbl-hari-ini td:first-child { padding-left: 8px; }
-#tbl-hari-ini th:last-child,  #tbl-hari-ini td:last-child  { padding-right: 8px; }
+#tbl-hari-ini { width: 100%; table-layout: auto; border-collapse: collapse; }
+#tbl-hari-ini th { padding: 7px 8px; font-size: 12px; white-space: nowrap; vertical-align: middle; }
+#tbl-hari-ini td { padding: 10px 8px; font-size: 12.5px; line-height: 1.45; vertical-align: middle; }
 
-/* Lebar kolom: Lokasi terluas, Waktu/Tanggal/Status dikunci satu baris (setara whitespace-nowrap) */
-#tbl-hari-ini .col-waktu    { white-space: nowrap; width: 104px; }
-#tbl-hari-ini .col-lokasi   { width: 42%; min-width: 480px; }
-#tbl-hari-ini .col-peminjam { width: 16%; min-width: 165px; overflow-wrap: break-word; }
-#tbl-hari-ini .col-tanggal  { white-space: nowrap; width: 130px; }
-#tbl-hari-ini .col-acara    { width: 14%; min-width: 130px; overflow-wrap: break-word; }
-#tbl-hari-ini .col-status   { white-space: nowrap; width: 96px; text-align: right; }   /* badge rapat ke sisi kanan */
-#tbl-hari-ini th.col-status { text-align: right; }
-#tbl-hari-ini .col-status .badge { font-size: 11px; padding: 3px 12px; }
+#tbl-hari-ini .col-waktu    { white-space: nowrap; min-width: 100px; }
+#tbl-hari-ini .col-lokasi   { min-width: 260px; }
+#tbl-hari-ini .col-peminjam { min-width: 220px; font-size: 12px; }
+#tbl-hari-ini .col-tanggal  { white-space: nowrap; }
+#tbl-hari-ini .col-acara    { min-width: 140px; overflow-wrap: break-word; }
+#tbl-hari-ini .col-status   { white-space: nowrap; text-align: right; }
+#tbl-hari-ini .col-status .badge { font-size: 11px; padding: 3px 10px; }
+#tbl-hari-ini .tgl { display: block; white-space: nowrap; }
+@media (min-width: 768px) and (max-width: 1439px) { #tbl-hari-ini th, #tbl-hari-ini td { padding-left: 5px; padding-right: 5px; } #tbl-hari-ini td.col-peminjam { font-size: 11.5px; } }
+/* Layar 1280px ke atas: nama peminjam selalu satu baris */
+@media (min-width: 1280px) { #tbl-hari-ini td.col-peminjam { white-space: nowrap; } }
 
-/* Rincian lokasi: Gedung | Lantai | Ruangan & Fasilitas sejajar horizontal (label di atas, nilai di bawah).
-   Lebar kolom tetap supaya lurus antar-baris tabel. */
-#tbl-hari-ini .lokasi-wrap { display: grid; grid-template-columns: 156px 92px minmax(180px, 1fr); column-gap: 14px; row-gap: 0; }
-#tbl-hari-ini .lokasi { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid;
-  grid-template-rows: auto auto; row-gap: 2px; margin: 0; padding: 0; }
-#tbl-hari-ini .lokasi + .lokasi { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #CBD5E1; }
+/* Lokasi disusun vertikal: "Gedung · Lantai" di baris atas, badge ruangan/fasilitas di bawahnya.
+   Label disembunyikan secara visual (judul kolom sudah menjelaskan), tetap terbaca pembaca layar. */
+#tbl-hari-ini .lokasi { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; padding: 0; }
+#tbl-hari-ini .lokasi + .lokasi { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line, #CBD5E1); }
 #tbl-hari-ini .lokasi > div { display: contents; }
-#tbl-hari-ini .lokasi > div:nth-child(1) > * { grid-column: 1; }
-#tbl-hari-ini .lokasi > div:nth-child(2) > * { grid-column: 2; }
-#tbl-hari-ini .lokasi > div:nth-child(3) > * { grid-column: 3; }
-#tbl-hari-ini .lokasi dt { grid-row: 1; font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.4; white-space: nowrap; }
-#tbl-hari-ini .lokasi dd { grid-row: 2; font-size: 13px; font-weight: 600; line-height: 1.5; overflow-wrap: break-word; }  /* "Open Theater (Grater)" muat satu baris di 180px */
-#tbl-hari-ini .lokasi > div:nth-child(2) dd { white-space: nowrap; }
-#tbl-hari-ini .lokasi dd.tags { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: flex-start; white-space: normal; }
-#tbl-hari-ini .lokasi .tag { white-space: nowrap; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 1.5; }
+#tbl-hari-ini .lokasi dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#tbl-hari-ini .lokasi dd { margin: 0; white-space: nowrap; }
+#tbl-hari-ini .lokasi > div:nth-child(1) dd { font-size: 13px; font-weight: 600; }
+#tbl-hari-ini .lokasi > div:nth-child(2) dd { color: var(--muted); font-size: 12px; }
+#tbl-hari-ini .lokasi > div:nth-child(2) dd::before { content: "\00B7"; margin: 0 6px; }
+#tbl-hari-ini .lokasi dd.tags { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; white-space: normal; }
+#tbl-hari-ini .lokasi .tag { white-space: nowrap; padding: 1px 9px; font-size: 11.5px; font-weight: 500; line-height: 1.5; }
+#tbl-hari-ini .lokasi .tag-utuh { white-space: normal; border-radius: 6px; }
 
-/* Badge "Seluruh ruangan & fasilitas gedung" ringkas; kalimat panjang boleh membungkus di spasi */
-#tbl-hari-ini .tag-utuh { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 1.5; white-space: normal !important; }
-
-/* Layar kecil: kembali ke susunan label-kiri/nilai-kanan, tabel tetap bisa digeser */
-@media (max-width: 560px) {
-  #tbl-hari-ini .lokasi-wrap { grid-template-columns: 1fr; }
-  #tbl-hari-ini .lokasi { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 6px; }
-  #tbl-hari-ini .lokasi > div { display: grid; grid-template-columns: 1fr; row-gap: 1px; }
-  #tbl-hari-ini .lokasi > div > * { grid-column: auto !important; grid-row: auto !important; }
+/* HP: setiap jadwal menjadi satu kartu (judul + status, waktu + tanggal, lokasi, peminjam) */
+@media (max-width: 767px) {
+  .table-wrap:has(#tbl-hari-ini) { overflow: visible; background: none; }
+  #tbl-hari-ini, #tbl-hari-ini tbody { display: block; width: 100%; min-width: 0; }
+  #tbl-hari-ini thead { display: none; }
+  #tbl-hari-ini tbody tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin: 0 0 10px; padding: 12px;
+    border: 1px solid var(--line, #E2E8F0); border-radius: 12px; }
+  #tbl-hari-ini tbody td { display: block; width: auto; min-width: 0; margin: 0; padding: 0; border: 0; text-align: left;
+    white-space: normal; word-break: normal; overflow-wrap: anywhere; }
+  #tbl-hari-ini tbody td::before { content: none; }
+  #tbl-hari-ini tbody td .td-v { text-align: left; }
+  #tbl-hari-ini td.col-acara   { order: 1; flex: 1 1 0; font-size: 14px; font-weight: 700; line-height: 1.35; }
+  #tbl-hari-ini td.col-status  { order: 2; flex: none; align-self: flex-start; }
+  #tbl-hari-ini td.col-waktu   { order: 3; flex: 0 0 100%; margin-top: 6px; font-weight: 600; white-space: nowrap; }
+  #tbl-hari-ini td.col-tanggal { order: 4; flex: 0 0 100%; color: var(--muted); }
+  #tbl-hari-ini .tgl { display: inline; margin-right: 4px; }
+  #tbl-hari-ini td.col-lokasi  { order: 5; flex: 0 0 100%; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #E2E8F0); }
+  #tbl-hari-ini td.col-peminjam{ order: 6; flex: 0 0 100%; margin-top: 8px; color: var(--muted); }
+  #tbl-hari-ini .lokasi dd { white-space: normal; }
+  #tbl-hari-ini tbody td[colspan] { flex: 1 1 100%; text-align: center; }
 }
 
 #btn-ke-hari-ini[hidden] { display: none !important; }   /* .btn memaksa display, sehingga atribut hidden tidak berlaku */

@@ -1170,6 +1170,9 @@
   // Cek apakah tanggal tertentu jatuh dalam rentang acara (mendukung acara multi-hari).
   const jatuhPada = (j, tgl) => tgl >= tglMulai(j) && tgl <= tglSelesai(j);
   const labelTgl = (j) => (tglMulai(j) === tglSelesai(j) ? UI.fmtTgl(tglMulai(j)) : `${UI.fmtTgl(tglMulai(j))} s/d ${UI.fmtTgl(tglSelesai(j))}`);
+  // Tanggal untuk tabel: rentang multi-hari dipecah dua bagian utuh agar tidak terpotong di tengah tanggal.
+  const tglHtml = (j) => `<span class="tgl">${esc(UI.fmtTgl(tglMulai(j)))}</span>`
+    + (tglMulai(j) === tglSelesai(j) ? '' : `<span class="tgl">s/d ${esc(UI.fmtTgl(tglSelesai(j)))}</span>`);
   // Status acara untuk tampilan: yang Approved dibedakan menjadi Akan Datang / Sedang Berlangsung / Selesai berdasarkan waktu sekarang.
   const statusJadwal = (j) => {
     if (j.status_akhir !== 'Approved') return j.status_akhir;
@@ -1205,7 +1208,7 @@
   function renderJadwal() {
     const today = hariIni();
     const baris = (j) => `<tr><td class="col-waktu">${esc(UI.fmtJam(j.jam_mulai))} - ${esc(UI.fmtJam(j.jam_selesai))}</td><td class="col-lokasi"><div class="lokasi-wrap">${lokasiHtml(j.lokasi)}</div></td><td class="col-peminjam">${esc(namaPeminjam(j.nama_organisasi))}</td>`
-      + `<td class="col-tanggal">${esc(labelTgl(j))}</td><td class="col-acara">${esc(j.nama_acara)}</td><td class="col-status">${UI.badge(statusJadwal(j))}</td></tr>`;
+      + `<td class="col-tanggal">${tglHtml(j)}</td><td class="col-acara">${esc(j.nama_acara)}</td><td class="col-status">${UI.badge(statusJadwal(j))}</td></tr>`;
     const tgl = tglAktif(), hariIniAktif = tgl === today;
     const rows = jadwalDipilih().filter((j) => jatuhPada(j, tgl));
     $('judul-jadwal').textContent = hariIniAktif ? 'Jadwal Aktif Hari Ini' : 'Jadwal Acara Tanggal Terpilih';
