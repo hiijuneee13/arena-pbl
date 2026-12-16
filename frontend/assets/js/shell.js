@@ -481,7 +481,7 @@
       setOpen(false);
       if (it.dataset.tb === 'profil') editor.open();
       else if (it.dataset.tb === 'sandi') editor.open('security');
-      else { Auth.logout(); window.location.href = '../login.html'; }
+      else konfirmasiKeluar();
     });
     // Event kustom untuk membuka modal profil dari bagian lain halaman.
     document.addEventListener('arena:open-profile', () => editor.open());
@@ -832,11 +832,73 @@
 
     if (profile) mountTopbar(user, { roleLabel: meta.label });
 
-    // Tombol Keluar: hapus sesi lalu kembali ke halaman login.
-    document.getElementById('btn-logout').onclick = () => { Auth.logout(); window.location.href = '../login.html'; };
+    // Tombol Keluar: minta konfirmasi dulu.
+    document.getElementById('btn-logout').onclick = konfirmasiKeluar;
     return { user, show };
   }
 
+  /* ---------- Konfirmasi Keluar: dipakai tombol Keluar di sidebar & dropdown profil, semua role ---------- */
+  function pasangGayaKeluar() {
+    if (document.getElementById('lo-style')) return;
+    const st = document.createElement('style');
+    st.id = 'lo-style';
+    st.textContent = `
+      .lo-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
+        background: rgba(0,0,0,.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+      .lo-box { box-sizing: border-box; width: calc(100% - 32px); max-width: 384px; max-height: calc(100% - 32px); overflow-y: auto;
+        padding: 24px; border-radius: 16px; background: #FFFFFF; color: #0F172A; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+      .lo-icon { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #FEF2F2; color: #DC2626; }
+      .lo-icon svg { width: 24px; height: 24px; }
+      .lo-box h2 { margin: 0 0 8px; font-size: 18px; line-height: 1.35; color: inherit; }
+      .lo-box p { margin: 0 0 20px; font-size: 13.5px; line-height: 1.6; color: #475569; }
+      .lo-actions { display: flex; gap: 10px; }
+      .lo-actions button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+      .lo-actions button:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+      .lo-batal { background: #F1F5F9; color: #334155; }
+      .lo-batal:hover { background: #E2E8F0; }
+      .lo-ya { background: #DC2626; color: #FFFFFF; }
+      .lo-ya:hover { background: #B91C1C; }
+      html[data-theme="dark"] .lo-box { background: #1E293B; color: #F8FAFC; }
+      html[data-theme="dark"] .lo-box p { color: #94A3B8; }
+      html[data-theme="dark"] .lo-icon { background: rgba(239,68,68,.15); color: #F87171; }
+      html[data-theme="dark"] .lo-batal { background: #334155; color: #E2E8F0; }
+      html[data-theme="dark"] .lo-batal:hover { background: #475569; }`;
+    document.head.appendChild(st);
+  }
+
+  function konfirmasiKeluar() {
+    if (document.querySelector('.lo-overlay')) return;
+    pasangGayaKeluar();
+    const asal = document.activeElement;
+    const ov = document.createElement('div');
+    ov.className = 'lo-overlay';
+    ov.innerHTML = `<div class="lo-box" role="alertdialog" aria-modal="true" aria-labelledby="lo-judul" aria-describedby="lo-pesan">
+      <div class="lo-icon" aria-hidden="true">${LOGOUT_ICON}</div>
+      <h2 id="lo-judul">Konfirmasi Keluar</h2>
+      <p id="lo-pesan">Apakah Anda yakin ingin keluar dari akun ini? Anda perlu masuk kembali untuk mengakses dashboard ARENA.</p>
+      <div class="lo-actions">
+        <button type="button" class="lo-batal">Batal</button>
+        <button type="button" class="lo-ya">Ya, Keluar</button>
+      </div></div>`;
+    const batal = ov.querySelector('.lo-batal'), ya = ov.querySelector('.lo-ya');
+    const tutup = () => {
+      document.removeEventListener('keydown', tombol, true);
+      ov.remove();
+      if (asal && asal.focus) asal.focus();
+    };
+    // Esc menutup modal; Tab hanya berpindah di antara dua tombol.
+    const tombol = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tutup(); }
+      else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === batal ? ya : batal).focus(); }
+    };
+    batal.onclick = tutup;
+    ov.addEventListener('click', (e) => { if (e.target === ov) tutup(); });   // klik area gelap = batal
+    ya.onclick = () => { ya.disabled = true; Auth.logout(); window.location.href = '../login.html'; };
+    document.addEventListener('keydown', tombol, true);
+    document.body.appendChild(ov);
+    batal.focus();
+  }
+
   // Fungsi yang dibuka ke halaman lain lewat objek global Shell.
-  global.Shell = { mount, mountTopbar, profileEditor, LOGOUT_ICON };
+  global.Shell = { mount, mountTopbar, profileEditor, konfirmasiKeluar, LOGOUT_ICON };
 })(window);

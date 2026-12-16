@@ -285,7 +285,7 @@
 const SESI = Auth.requireRole(['AdminTU']);
 if (SESI) {
   // Pasang tombol Keluar sidebar dan topbar profil (Shell.mountTopbar).
-  document.getElementById('btn-logout').addEventListener('click', () => { Auth.logout(); window.location.href = '../login.html'; });
+  document.getElementById('btn-logout').addEventListener('click', Shell.konfirmasiKeluar);
 
   if (window.Shell && Shell.mountTopbar) Shell.mountTopbar(SESI, { roleLabel: 'Admin TU' });
 }
