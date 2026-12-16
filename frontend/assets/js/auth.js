@@ -97,25 +97,6 @@
     try { sessionStorage.setItem(PHONE_KEY, JSON.stringify(p)); } catch(e) {}
   }
 
-  // Nomor HP juga disimpan permanen di database (backend/api/auth/kontak.php, kolom users.no_hp).
-  // sessionStorage di atas tetap dipakai sebagai salinan agar getPhone() tetap sinkron; sumber utamanya database.
-  // Ambil nomor dari server dan perbarui salinan di browser; bila gagal, pakai salinan terakhir.
-  async function loadPhone(email) {
-    const r = await request('auth/kontak.php');
-    if (r.status === 'success') { setPhone(email, r.no_hp || ''); return r.no_hp || ''; }
-    return getPhone(email);
-  }
-  // Simpan nomor ke database; hasilnya {ok, message} untuk ditampilkan ke pengguna. String kosong = hapus nomor.
-  async function savePhone(email, num) {
-    const r = await request('auth/kontak.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ no_hp: num })
-    });
-    if (r.status === 'success') setPhone(email, r.no_hp || '');
-    return { ok: r.status === 'success', message: r.message };
-  }
-
   /* ---- Metadata tiap role: label, halaman tujuan, menu sidebar ---- */
   // key menu = id section [data-view="..."] di halaman tujuan
   // 'home' relatif dari login.html
@@ -308,6 +289,6 @@
     login, logout, current,
     setProfileName, requireRole,
     requestReset, verifyResetOtp, completeReset, changePassword, passwordRules, passwordIssues, demoInbox,
-    getPhoto, uploadPhoto, removePhoto, refreshPhoto, getPhone, setPhone, loadPhone, savePhone
+    getPhoto, uploadPhoto, removePhoto, refreshPhoto, getPhone, setPhone
   };
 })(window);

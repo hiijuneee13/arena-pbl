@@ -192,13 +192,6 @@
     // Buka modal; parameter tab (mis. "security") langsung membuka tab tersebut. Posisi digeser dikembalikan ke tengah.
     function open(tab) {
       if (tab) { const tb = overlay.querySelector(`.pf-tab-btn[data-tab="${tab}"]`); if (tb) tb.click(); }
-      // Muat nomor kontak terbaru dari database; jangan menimpa isian yang sedang diketik pengguna.
-      if (global.Auth && Auth.loadPhone) {
-        Auth.loadPhone(email).then((nomor) => {
-          const el = $('#pf-input-phone');
-          if (el && document.activeElement !== el) el.value = nomor;
-        });
-      }
       dx = 0; dy = 0; card.style.animation = ''; card.style.transform = ''; card.style.width = ''; card.style.height = '';
       overlay.classList.add('open');
       document.addEventListener('keydown', onKey);
@@ -280,14 +273,10 @@
     };
 
     // Event Simpan Nomor HP
-    // Event simpan nomor kontak: disimpan ke database lewat backend (validasi format ada di server).
-    $('#btn-save-phone').onclick = async () => {
+    // Event simpan nomor kontak (tersimpan di browser saja, tidak memakai validasi format).
+    $('#btn-save-phone').onclick = () => {
       const phone = $('#pf-input-phone').value.trim();
-      const hasil = await Auth.savePhone(email, phone);
-      if (!hasil.ok) {
-        UI.toast(hasil.message || 'Nomor kontak gagal disimpan.', 'bad');
-        return;
-      }
+      Auth.setPhone(email, phone);
       UI.toast('Nomor kontak berhasil disimpan!', 'ok');
     };
 
