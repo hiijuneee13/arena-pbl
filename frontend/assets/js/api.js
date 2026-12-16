@@ -282,6 +282,20 @@
     return postJson('admin/siapkan_reminder.php', { id_reservasi });
   }
 
+  // Antrian Macet: pengajuan yang tertahan di satu approver/biro melebihi ambang hari.
+  // -> { batas_hari, data:[{ id_reservasi, nomor_pengajuan, nama_acara, nama_organisasi, penanggung_jawab_nama, nama_gedung,
+  //      tgl_pengajuan, tahap_ke, total_tahap, posisi_approval, nama_approver, kontak_approver, email_approver,
+  //      menunggu_sejak, pengingat_terakhir:{ waktu, kanal }|null, jumlah_pengingat }] }
+  async function antrianMacet() {
+    return getJson('admin/antrian_macet.php');
+  }
+
+  // JSON: { id_reservasi, kanal: 'app'|'email'|'whatsapp', pesan } -> kanal 'app' membuat notifikasi in-app untuk approver;
+  // kanal lain hanya dicatat sebagai riwayat pengingat (pengiriman dilakukan lewat aplikasi email/WhatsApp admin).
+  async function kirimPengingat(p) {
+    return postJson('admin/kirim_pengingat.php', p);
+  }
+
   async function rekapPemakaian() {
     return getJson('admin/rekap_pemakaian.php');
   }
@@ -400,7 +414,7 @@
     dashboardAdmin, getGedung, getJadwalGlobal, updateStatusGedung, terbitkanSurat, logAktivitas, rekapPemakaian,
     getAlurGedung, getSatpamGedung, getUsers, toggleUser,
     getMaster, simpanJurusan, simpanJabatan, getKelolaGedung, simpanGedung, simpanLantai, simpanRuangan, simpanUser, resetPassword, simpanAlur, simpanSatpamGedung,
-    cariReservasi, timelineReservasi, siapkanReminder,
+    cariReservasi, timelineReservasi, siapkanReminder, antrianMacet, kirimPengingat,
     getReferensiAkun, tambahUser,
     updateProfil, getVerifikasi
   };

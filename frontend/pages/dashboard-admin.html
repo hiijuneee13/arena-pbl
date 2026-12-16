@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/variables.css">
 <link rel="stylesheet" href="../assets/css/pages/main.css">
+  <link rel="stylesheet" href="../assets/css/pages/antrian-macet.css">
   <link rel="stylesheet" href="../assets/css/dark.css">
 <style>
   body { background: #F8FAFC; color: #0F172A; }
@@ -52,6 +53,12 @@
     <button data-menu="pengajuan" class="menu-item with-icon menu" type="button">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       Monitoring Reservasi
+    </button>
+    <!-- Menu Antrian Macet: badge #badge-macet diisi admin-macet.js (jumlah pengajuan tertahan; tersembunyi bila 0). -->
+    <button data-menu="macet" class="menu-item with-icon menu" type="button">
+      <svg class="ic-macet" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Antrian Macet
+      <span class="menu-badge" id="badge-macet" hidden>0</span>
     </button>
     <button data-menu="gedung" class="menu-item with-icon menu" type="button">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><polyline points="9 9 9 9.01 15 9 15 9.01"/><polyline points="9 13 9 13.01 15 13 15 13.01"/></svg>
@@ -101,7 +108,7 @@
     <!-- ================= VIEW 1: DASHBOARD ================= -->
     <!-- VIEW dashboard: kartu statistik (#stats), ringkasan fasilitas, dan aktivitas terkini (diisi JavaScript). -->
     <section class="view" data-view="dashboard">
-      <div id="stats" class="grid cols-4"></div>
+      <div id="stats" class="grid cols-5"></div>
 
       <div class="split">
         <!-- Fasilitas Ringkas -->
@@ -141,6 +148,24 @@
         <div id="filter-monitoring"></div>
         <div class="table-wrap"><div id="tbl-semua-reservasi"></div></div>
         <div id="pager-monitoring"></div>
+      </div>
+    </section>
+
+    <!-- ================= VIEW 2B: ANTRIAN MACET ================= -->
+    <!-- Daftar pengajuan yang tertahan di satu approver/biro lebih dari batas hari; diisi oleh assets/js/admin-macet.js. -->
+    <section class="view" data-view="macet">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Antrian Macet</h2>
+            <p class="card-sub">Pengajuan yang tertahan di satu approver/biro lebih dari <b id="macet-batas">3</b> hari. Hubungi approver atau kirim pengingat langsung dari sini.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="macet-refresh">&#8634; Muat Ulang</button>
+        </div>
+        <div id="macet-note"></div>
+        <div id="filter-macet"></div>
+        <div id="list-macet" class="mc-list"></div>
+        <div id="pager-macet"></div>
       </div>
     </section>
 
@@ -241,7 +266,7 @@
   </main>
 </div>
 
-<!-- Urutan script: auth -> api -> ui -> shell -> pencarian -> listtools -> timeline -> admin-kelola; skrip inline halaman setelahnya. (dasboard-admin.js tidak dimuat di halaman ini.) -->
+<!-- Urutan script: auth -> api -> ui -> shell -> pencarian -> listtools -> timeline -> admin-kelola -> admin-macet; skrip inline halaman setelahnya. (dasboard-admin.js tidak dimuat di halaman ini.) -->
 <script src="../assets/js/auth.js"></script>
 <script src="../assets/js/api.js"></script>
 <script src="../assets/js/ui.js"></script>
@@ -250,6 +275,7 @@
 <script src="../assets/js/listtools.js"></script>
 <script src="../assets/js/timeline.js"></script>
 <script src="../assets/js/admin-kelola.js"></script>
+<script src="../assets/js/admin-macet.js"></script>
 <script>
 /* =====================================================================
    DASHBOARD ADMIN LOGIC & STATE (SESUAI FITUR RIZAL)
@@ -282,13 +308,13 @@ async function loadStore() {
 /* Render Data Dashboard */
 // Render dashboard: kartu statistik, tabel fasilitas, dan log aktivitas ringkas.
 async function renderDashboard() {
-  const res = await API.dashboardAdmin();
+  // Data dashboard dan jumlah antrian macet dimuat bersamaan (macet = null bila gagal dimuat).
+  const [res, jmlMacet] = await Promise.all([API.dashboardAdmin(), AntrianMacet.segarkan()]);
   if (res.status !== 'success') { UI.toast(res.message, 'bad'); return; }
   await loadStore();
   const rekap = res.rekap;
 
-  // Stats Grid 4 Kolom (kartu seragam, sama dengan dashboard role lain)
-  // Kartu statistik 4 kolom: total, sedang berjalan, perlu revisi, disetujui.
+  // Kartu statistik 5 kolom: total, sedang berjalan, perlu revisi, disetujui, dan antrian macet.
   $('#stats').innerHTML = [
     ['Total Pengajuan', rekap.total, ''],
     ['Sedang Berjalan', rekap.in_progress, '#2563EB'],
@@ -299,7 +325,12 @@ async function renderDashboard() {
       <div class="label">${label}</div>
       <div class="value"${color ? ` style="color:${color}"` : ''}>${val}</div>
     </div>
-  `).join('');
+  `).join('') + `
+    <div class="card stat stat-link" data-goto="macet" role="button" tabindex="0" aria-label="Antrian Macet: ${jmlMacet == null ? 'tidak dapat dimuat' : jmlMacet + ' pengajuan'}. Buka detail.">
+      <div class="label">Antrian Macet</div>
+      <div class="value text-red-600">${jmlMacet == null ? '&ndash;' : jmlMacet}</div>
+      <div class="hint">${jmlMacet == null ? 'Gagal dimuat' : 'Lihat detail &rarr;'}</div>
+    </div>`;
 
   // Fasilitas Kampus & Status Operasional (filter status + status alur: admin-kelola.js)
   await renderDashGedung();
@@ -553,7 +584,8 @@ function show(key) {
     satpam: 'Penugasan Satpam Gedung',
     master: 'Data Master Jurusan & Jabatan',
     users: 'Manajemen Akun Pengguna',
-    logs: 'Jejak Audit Aktivitas Admin'
+    logs: 'Jejak Audit Aktivitas Admin',
+    macet: 'Antrian Macet'
   };
   $('#page-title').textContent = titles[key] || 'Dashboard Administrator';
 
@@ -565,6 +597,7 @@ function show(key) {
   if (key === 'master') renderMaster();
   if (key === 'users') renderUsers();
   if (key === 'logs') renderLogs();
+  if (key === 'macet') renderMacet();
 }
 
 // Event klik (delegasi): menu sidebar (data-menu), tautan pintas (data-goto), dan tombol "Lihat hasil lainnya" log.
@@ -575,7 +608,7 @@ document.addEventListener('click', (e) => {
   if (g) show(g.dataset.goto);
 });
 
-// Tampilkan Dashboard saat halaman dibuka.
+// Tampilkan Dashboard saat halaman dibuka (badge Antrian Macet di sidebar ikut dimuat lewat renderDashboard).
 show('dashboard');
 </script>
 <script src="../assets/js/responsive.js"></script>
