@@ -1,0 +1,25 @@
+# 1. Kredensial Database, Storage & Email (jangan di-commit)
+backend/config/koneksi.php
+backend/config/storage.php
+backend/config/email.php
+.env
+.env.*
+
+# 2. File PDF hasil upload user/testing (Folder tetap dipertahankan lewat .gitkeep)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# 3. Dependensi (Jaga-jaga jika nanti memakai Composer/NPM)
+vendor/
+node_modules/
+
+# 4. Log & Cache
+*.log
+*.tmp
+
+# 5. File bawaan Editor & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~

@@ -108,7 +108,7 @@ Kode: `assets/js/admin-macet.js`, `assets/css/pages/antrian-macet.css`, serta me
 (`reservasi.created_at` / `tgl_pengajuan`, bukan waktu masuk tahap). Lama tertahan = sekarang - tanggal pengajuan, ditampilkan sebagai "Tertahan N hari [M jam]".
 Frontend menerapkan ulang aturan 48 jam pada data yang diterima, jadi baris < 48 jam tidak ikut tampil walau dikirim server.
 
-Endpoint baru yang dibutuhkan frontend (belum ada di backend; folder `backend/` tidak ikut di zip frontend):
+Endpoint (sudah ada di `backend/api/admin/`). **Jalankan dulu `database/07_antrian_macet.sql`** (kolom `users.no_hp` dan tabel `reservasi_pengingat`):
 
 **`GET admin/antrian_macet.php`** -> hanya role admin; kirim pengajuan `In-Progress` (disarankan sudah disaring >= 48 jam)
 ```json
@@ -121,11 +121,11 @@ Endpoint baru yang dibutuhkan frontend (belum ada di backend; folder `backend/` 
   "jumlah_pengingat": 2 }] }
 ```
 - `tgl_pengajuan` wajib ada (format `YYYY-MM-DD HH:MM:SS`, waktu lokal); baris tanpa tanggal dilewati. `pengingat_terakhir` boleh `null`.
-- `kontak_approver` membutuhkan sumber nomor HP/WhatsApp di database: tabel `users` saat ini tidak punya kolomnya (nomor HP hanya di `sessionStorage`). Perlu kolom baru (mis. `users.no_hp`) dan jalur untuk mengisinya.
-- Riwayat pengingat perlu tabel baru (mis. `reservasi_pengingat`: id_reservasi, id_approval/tahap, kanal, pesan, dikirim_oleh, dikirim_pada).
+- `kontak_approver` berasal dari `users.no_hp`; approver mengisinya lewat `auth/kontak.php`. Bila kosong, kartu menampilkan "Nomor telepon / WhatsApp belum tersedia".
+- Riwayat pengingat disimpan di tabel `reservasi_pengingat` (dicocokkan per pengajuan + approver yang sedang menunggu).
 
 **`POST admin/kirim_pengingat.php`** JSON `{ id_reservasi, kanal: "app"|"email"|"whatsapp", pesan }`
-- `app`: buat notifikasi in-app untuk approver tahap saat ini (halaman approver belum punya panel notifikasi; perlu ditambahkan).
+- `app`: tampil sebagai kotak "Pengingat dari Admin TU" pada kartu pengajuan di dashboard approver (`get_pending.php` -> `pengingat_admin`).
 - `email` / `whatsapp`: hanya mencatat riwayat. Pengiriman sebenarnya lewat aplikasi email (`mailto:` memakai `siapkan_reminder.php`) atau `https://wa.me/<nomor>?text=...` di komputer admin.
 - Respons: `{ "status": "success", "message": "..." }`
 

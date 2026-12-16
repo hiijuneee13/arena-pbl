@@ -18,7 +18,8 @@
 .menu-item.active .menu-badge { background: #fff; color: #DC2626; }
 
 /* ---------- Kartu statistik ---------- */
-.text-red-600 { color: #DC2626; }
+.text-red-600, .stat .value.text-red-600 { color: #DC2626; }
+html[data-theme="dark"] .stat .value.text-red-600 { color: #F87171; }
 .stat-link { cursor: pointer; transition: transform var(--dur) var(--ease), border-color var(--dur), box-shadow var(--dur); }
 .stat-link:hover { transform: translateY(-2px); border-color: #FCA5A5; box-shadow: 0 8px 20px rgba(220, 38, 38, .12); }
 .stat-link:focus-visible { outline: 2px solid #DC2626; outline-offset: 2px; }

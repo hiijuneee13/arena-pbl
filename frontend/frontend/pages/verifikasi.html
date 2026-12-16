@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bukti Persetujuan Resmi - ARENA</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/variables.css">
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/pages/main.css">
+  <link rel="stylesheet" href="../assets/css/pages/verifikasi.css">
+</head>
+<body class="verif-page">
+  <!-- Halaman PUBLIK (tanpa login): tujuan QR Code Surat Izin Resmi. Data dari backend/public/get_verifikasi.php -->
+  <main class="verif-wrap">
+    <div class="brand"><div class="brand-logo">A</div>ARENA <span class="muted small">Bukti Persetujuan Resmi</span></div>
+
+    <!-- Kartu hasil verifikasi dokumen (diisi verifikasi.js: valid, peringatan, atau dokumen palsu); aria-live agar perubahan dibacakan pembaca layar. -->
+    <article class="verif-card" id="hasil" aria-live="polite">
+      <div class="verif-loading">Memeriksa dokumen...</div>
+    </article>
+
+    <!-- Form pemeriksaan manual: tempel kode verifikasi (UUID) lalu tekan Periksa. Tidak ada validasi kode kosong di sisi klien; kode apa pun dikirim ke server untuk diperiksa. -->
+    <form class="card verif-form" id="form-id">
+      <label for="f-id">Periksa kode verifikasi lain</label>
+      <div class="row">
+        <input class="input" id="f-id" placeholder="Tempel kode verifikasi (UUID)" autocomplete="off">
+        <button class="btn" type="submit">Periksa</button>
+      </div>
+    </form>
+
+    <p class="verif-foot">Halaman ini dibuat otomatis oleh sistem ARENA - Aplikasi Reservasi dan Operasional Area Kampus.</p>
+  </main>
+
+  <!-- Halaman publik: tidak memuat auth.js karena tidak perlu login; hanya api.js, ui.js, dan verifikasi.js. -->
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/verifikasi.js"></script>
+</body>
+</html>

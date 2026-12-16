@@ -49,6 +49,8 @@
           <span><b>Proposal:</b> v${esc(p.versi_proposal || 1)}</span>
         </div>
 
+        ${p.pengingat_admin ? `<div style="margin-top:10px; padding:10px 14px; border-radius:12px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; font-size:13px;"><b>Pengingat dari Admin TU</b> (${esc(UI.fmtWaktu(p.pengingat_admin.waktu))} WIB): ${esc(p.pengingat_admin.pesan)}</div>` : ''}
+
         ${p.deskripsi ? `<div class="meta" style="margin-top:6px;"><span><b>Deskripsi:</b> ${esc(p.deskripsi)}</span></div>` : ''}
 
         ${UI.tracker(p)}

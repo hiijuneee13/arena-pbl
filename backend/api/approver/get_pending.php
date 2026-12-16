@@ -18,6 +18,22 @@ try {
     $stmt->execute([':id_approver' => $_SESSION['id_user']]); 
     $data_pending = petakan_reservasi($stmt->fetchAll(PDO::FETCH_ASSOC));
 
+    // Pengingat dari Admin TU (kanal 'app') untuk pengajuan yang sedang menunggu saya; abaikan bila tabelnya belum dimigrasi.
+    $pengingat = [];
+    try {
+        if ($pdo->query("SELECT to_regclass('reservasi_pengingat') IS NOT NULL")->fetchColumn()) {
+            $stmt_p = $pdo->prepare("SELECT DISTINCT ON (reservasi_id) reservasi_id, pesan,
+                                            to_char(dikirim_pada, 'YYYY-MM-DD HH24:MI:SS') AS waktu
+                                     FROM reservasi_pengingat
+                                     WHERE approver_id = :a AND kanal = 'app'
+                                     ORDER BY reservasi_id, dikirim_pada DESC");
+            $stmt_p->execute([':a' => $_SESSION['id_user']]);
+            foreach ($stmt_p->fetchAll(PDO::FETCH_ASSOC) as $p) { $pengingat[(string)$p['reservasi_id']] = $p; }
+        }
+    } catch (PDOException $e) {
+        error_log("get_pending.php (pengingat): " . $e->getMessage());
+    }
+
     foreach ($data_pending as &$item) {
         // file_proposal = nama file proposal versi terbaru; url_pdf = alamat untuk membukanya
         $item['url_pdf'] = !empty($item['file_proposal']) ? url_berkas($item['file_proposal']) : null;
@@ -27,6 +43,7 @@ try {
         $item['nama_tahap']     = label_jabatan($item['sebagai_jabatan'] ?? '');
         $item['jumlah_revisi']  = (int)($item['versi_proposal'] ?? 1);
         $item['total_tahap']    = (int)($item['total_tahap'] ?? 1);
+        $item['pengingat_admin'] = $pengingat[$item['id_reservasi']] ?? null;
     }
     unset($item);
 
