@@ -1,23 +1,20 @@
 /* =====================================================================
    ARENA - admin-macet.js
    Fitur "Antrian Macet" pada Dashboard Administrator:
-   daftar pengajuan yang belum di-approve dan sudah >= 48 jam (2 hari) sejak tanggal pengajuan dibuat, lengkap dengan
-   kontak approver (salin nomor / WhatsApp) dan tombol "Kirim Pengingat".
+   daftar isi view database v_antrean_macet (pengajuan 'diproses' yang tidak ada aktivitas apa pun selama >= 3 hari),
+   lengkap dengan kontak approver (salin nomor / WhatsApp) dan tombol "Kirim Pengingat".
+   Frontend tidak menghitung ulang aturan macet: keanggotaan dan lama tertahan mengikuti view (hari_macet).
 
      AntrianMacet.segarkan(paksa) -> Promise<jumlah | null>   (memperbarui badge sidebar; dipakai kartu statistik dashboard)
      renderMacet()                -> menggambar halaman Antrian Macet (dipanggil show('macet') di dashboard-admin.html)
 
-   Sumber data:
-     1) GET admin/antrian_macet.php (API.antrianMacet)  -> sumber utama (lihat kontrak di CATATAN_BACKEND.md)
-     2) Cadangan bila endpoint belum ada: dihitung dari admin/cari_reservasi.php (status In-Progress) selama
-        baris memuat waktu pengajuan (tgl_pengajuan / created_at). Kontak approver hanya
-        muncul bila backend mengirimnya (kontak_approver).
+   Sumber data: GET admin/antrian_macet.php (API.antrianMacet), kontrak di CATATAN_BACKEND.md.
 
    Kanal pengingat:
-     - Notifikasi aplikasi : POST admin/kirim_pengingat.php (kanal 'app')
+     - Notifikasi aplikasi : POST admin/kirim_pengingat.php (kanal 'app'); dicatat di log_aktivitas
      - Email               : membuka aplikasi email (mailto:) memakai data admin/siapkan_reminder.php
      - WhatsApp            : membuka https://wa.me/<nomor>?text=...
-   Riwayat "pengingat terakhir" memakai data server bila ada, ditambah catatan di browser admin ini.
+   Riwayat "pengingat terakhir" memakai data server (log_aktivitas), ditambah catatan di browser admin ini.
    ===================================================================== */
 (function (global) {
   'use strict';
@@ -25,13 +22,12 @@
   const E = UI.esc;
   const $ = (s, r = document) => r.querySelector(s);
 
-  const BATAS_JAM = 48;                         // aturan macet: >= 48 jam (2 hari) sejak tanggal pengajuan dibuat
   const KUNCI_LOKAL = 'arena_pengingat_macet';  // catatan pengingat di browser (localStorage)
   const BATAS_KRITIS = 7;                       // >= 7 hari sejak pengajuan ditandai merah tua
   const KANAL = { app: 'Notifikasi aplikasi', email: 'Email', whatsapp: 'WhatsApp' };
 
   // State modul: daftar item macet, batas hari, sumber data, dan status muat.
-  const state = { items: [], sumber: 'server', tanpaWaktu: 0, dimuat: false, galat: null, bar: null };
+  const state = { items: [], dimuat: false, galat: null, bar: null };
   let sedangMuat = null;                        // promise muat yang sedang berjalan (mencegah panggilan ganda)
 
   /* ---------- Util waktu ---------- */
@@ -75,7 +71,7 @@
   }
 
   /* ---------- Normalisasi data ---------- */
-  // Satu baris server -> item tampilan. since = waktu pengajuan dibuat; lama tertahan dihitung dari sini.
+  // Satu baris server -> item tampilan. since = aktivitas terakhir pada pengajuan (acuan view); lama tertahan dihitung dari sini.
   function normalisasi(r, since) {
     const posisi = r.posisi_approval || r.nama_tahap_sekarang || '';
     const it = {
@@ -92,12 +88,14 @@
       telp: String(r.kontak_approver || r.no_hp_approver || '').trim(),
       email: r.email_approver || '',
       since,
-      jamTotal: Math.max(0, Math.floor((Date.now() - since.getTime()) / 3600000)),
-      hari: Math.max(0, Math.floor((Date.now() - since.getTime()) / 86400000)),
-      jam: Math.max(0, Math.floor(((Date.now() - since.getTime()) % 86400000) / 3600000)),
+      // Lama tertahan mengikuti server (hari_macet dari view); hitungan jam browser hanya cadangan bila field tidak ada.
+      jamTotal: Number.isFinite(Number(r.jam_macet)) && r.jam_macet !== undefined ? Number(r.jam_macet) : Math.max(0, Math.floor((Date.now() - since.getTime()) / 3600000)),
+      hari: Number.isFinite(Number(r.hari_macet)) && r.hari_macet !== undefined ? Number(r.hari_macet) : Math.max(0, Math.floor((Date.now() - since.getTime()) / 86400000)),
+      jam: 0,
       pengingat: null,
       jumlah_pengingat: Number(r.jumlah_pengingat) || 0
     };
+    it.jam = Math.max(0, it.jamTotal - it.hari * 24);
     // Pengingat terakhir: ambil yang terbaru antara data server dan catatan browser.
     const srv = r.pengingat_terakhir && parseWaktu(r.pengingat_terakhir.waktu);
     if (srv) { it.pengingat = { waktu: srv, kanal: r.pengingat_terakhir.kanal }; }
@@ -108,43 +106,17 @@
     return it;
   }
 
-  // Ambil data: endpoint utama, lalu cadangan dari cari_reservasi.
+  // Ambil data dari endpoint; semua baris yang dikirim server adalah antrian macet (aturan ada di view database).
   async function ambil() {
     if (typeof API.antrianMacet !== 'function') { return { galat: 'api.js di server masih versi lama (fungsi antrianMacet tidak ada). Unggah ulang assets/js/api.js lalu muat ulang dengan Ctrl+F5.' }; }
     const res = await API.antrianMacet();
-    if (res && res.status === 'success') {
-      // Aturan macet diterapkan lagi di sini: >= 48 jam sejak tanggal pengajuan, apa pun isi respons server.
-      let tanpaWaktu = 0;
-      const items = [];
-      (res.data || []).forEach((r) => {
-        const since = parseWaktu(r.tgl_pengajuan || r.created_at);
-        if (!since) { tanpaWaktu++; return; }
-        const it = normalisasi(r, since);
-        if (it.jamTotal >= BATAS_JAM) { items.push(it); }
-      });
-      return { items, sumber: 'server', tanpaWaktu };
-    }
-    // Cadangan: kumpulkan pengajuan In-Progress (maks. 5 halaman x 100), hitung lama tertahan dari penanda waktu yang ada.
-    let rows = [];
-    for (let page = 1; page <= 5; page++) {
-      const h = await API.cariReservasi({ status: 'In-Progress', page, per_page: 100 });
-      if (!h || h.status !== 'success') { if (page === 1) {
-          const a = res && res.message ? `antrian_macet.php: ${res.message}` : 'antrian_macet.php: tidak ada respons valid';
-          const b = h && h.message ? `cari_reservasi.php: ${h.message}` : 'cari_reservasi.php: tidak ada respons valid';
-          return { galat: `${a}. ${b}.` };
-        } break; }
-      rows = rows.concat(h.data || []);
-      if (!(h.data || []).length || rows.length >= (Number(h.total) || 0)) { break; }
-    }
-    let tanpaWaktu = 0;
+    if (!res || res.status !== 'success') { return { galat: `antrian_macet.php: ${res && res.message ? res.message : 'tidak ada respons valid'}` }; }
     const items = [];
-    rows.forEach((r) => {
-      const since = parseWaktu(r.tgl_pengajuan || r.created_at);
-      if (!since) { tanpaWaktu++; return; }
-      const it = normalisasi(r, since);
-      if (it.jamTotal >= BATAS_JAM) { items.push(it); }
+    (res.data || []).forEach((r) => {
+      const since = parseWaktu(r.aktivitas_terakhir || r.tgl_pengajuan);
+      if (since) { items.push(normalisasi(r, since)); }
     });
-    return { items, sumber: 'turunan', tanpaWaktu };
+    return { items };
   }
 
   // Muat (dengan cache 30 detik kecuali paksa). Mengisi state dan badge sidebar.
@@ -153,7 +125,7 @@
     if (!paksa && state.dimuat && Date.now() - state.waktuMuat < 30000) { return Promise.resolve(state); }
     sedangMuat = ambil().then((h) => {
       if (h.galat) { state.galat = h.galat; state.items = []; }
-      else { state.galat = null; state.items = h.items.sort((a, b) => b.jamTotal - a.jamTotal); state.sumber = h.sumber; state.tanpaWaktu = h.tanpaWaktu; }
+      else { state.galat = null; state.items = h.items.sort((a, b) => b.jamTotal - a.jamTotal); }
       state.dimuat = !h.galat; state.waktuMuat = Date.now();
       segarkanBadge();
       return state;
@@ -229,12 +201,12 @@
             <h3 class="mc-title">${E(it.acara)}</h3>
             <div class="mc-no">${E(it.nomor)}</div>
           </div>
-          <span class="mc-late ${tingkat}" title="Pengajuan dibuat ${E(fmtWaktu(it.since))} WIB">${IKON_JAM} Tertahan ${E(durasi(it))}</span>
+          <span class="mc-late ${tingkat}" title="Aktivitas terakhir pada pengajuan: ${E(fmtWaktu(it.since))} WIB">${IKON_JAM} Tertahan ${E(durasi(it))}</span>
         </div>
         <dl class="mc-meta">
           <div><dt>Pemohon</dt><dd>${E(it.organisasi)}${it.pj ? `<small>PJ: ${E(it.pj)}</small>` : ''}</dd></div>
           <div><dt>Gedung / Fasilitas</dt><dd>${E(it.gedung)}</dd></div>
-          <div><dt>Tanggal Pengajuan</dt><dd>${E(fmtWaktu(it.since))} WIB</dd></div>
+          <div><dt>Tanggal Pengajuan</dt><dd>${E(fmtWaktu(it.tglPengajuan || it.since))} WIB<small>Aktivitas terakhir: ${E(fmtWaktu(it.since))} WIB</small></dd></div>
           <div><dt>Posisi Saat Ini</dt><dd>${E(it.posisi || '-')}${it.tahapKe && it.totalTahap ? `<small>Tahap ${E(it.tahapKe)} dari ${E(it.totalTahap)}</small>` : ''}</dd></div>
         </dl>
       </div>
@@ -279,15 +251,12 @@
     } else if (!hal.items.length) {
       box.innerHTML = st.q
         ? `<div class="mc-empty">${AdminSearch.emptyBlock(state.bar && state.bar.search)}</div>`
-        : `<div class="mc-empty ok"><b>Tidak ada antrian macet.</b>Semua pengajuan yang sedang diproses belum ada yang melewati 48 jam (2 hari) sejak tanggal pengajuan.</div>`;
+        : `<div class="mc-empty ok"><b>Tidak ada antrian macet.</b>Belum ada pengajuan yang sedang diproses dan tanpa aktivitas selama 3 hari atau lebih.</div>`;
     } else {
       box.innerHTML = hal.items.map(kartu).join('');
     }
     const note = $('#macet-note');
-    if (note) {
-      note.innerHTML = state.sumber === 'turunan' && !state.galat
-        ? `<div class="mc-note">Endpoint <code>admin/antrian_macet.php</code> belum tersedia, daftar dihitung dari data reservasi${state.tanpaWaktu ? ` (${state.tanpaWaktu} pengajuan dilewati karena tidak memuat waktu tahap)` : ''}. Kontak approver tampil bila backend mengirim <code>kontak_approver</code>.</div>` : '';
-    }
+    if (note) { note.innerHTML = ''; }
   }
 
   // Buka halaman: muat data (paksa) lalu gambar.
@@ -309,7 +278,7 @@
     const sapa = it.approver ? `${it.approver} (${it.posisi})` : (it.posisi || 'Bapak/Ibu Approver');
     return `Yth. ${sapa},\n\n`
       + `Pengajuan reservasi "${it.acara}" (${it.nomor}) atas nama ${it.organisasi} untuk ${it.gedung} `
-      + `sudah menunggu persetujuan Bapak/Ibu selama ${durasi(it)} (diajukan ${fmtWaktu(it.since)} WIB).\n\n`
+      + `sudah ${durasi(it)} tanpa tindak lanjut dan menunggu persetujuan Bapak/Ibu (diajukan ${fmtWaktu(it.tglPengajuan || it.since)} WIB).\n\n`
       + 'Mohon berkenan menindaklanjuti pengajuan tersebut melalui aplikasi ARENA.\n\nTerima kasih.\nAdmin Tata Usaha';
   }
   // Buka tautan eksternal (mailto:) tanpa menimpa halaman dashboard.
@@ -332,7 +301,7 @@
           { value: 'email', label: 'Email' },
           { value: 'whatsapp', label: it.telp ? `WhatsApp (${it.telp})` : 'WhatsApp (nomor belum tersedia)' }
         ], hint: 'Email dan WhatsApp membuka aplikasinya dengan pesan terisi; pengiriman diselesaikan di aplikasi tersebut.' },
-        { name: 'pesan', label: 'Isi pengingat', type: 'textarea', rows: 9, required: true, maxlength: 1000 }
+        { name: 'pesan', label: 'Isi pengingat', type: 'textarea', rows: 9, required: true, maxlength: 1000, hint: 'Dipakai untuk Email dan WhatsApp. Notifikasi aplikasi menampilkan pengingat standar di dashboard approver.' }
       ],
       values: { kanal: 'app', pesan: pesanBawaan(it) },
       validate: (v) => (v.kanal === 'whatsapp' && !nomorWA(it.telp) ? 'Nomor WhatsApp approver belum tersedia. Pilih kanal lain.' : null),

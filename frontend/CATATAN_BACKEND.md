@@ -104,30 +104,24 @@ Kode: `assets/js/admin-search.js` (komponen), dipakai oleh `listtools.js` (opsi 
 
 Kode: `assets/js/admin-macet.js`, `assets/css/pages/antrian-macet.css`, serta menu/kartu/view di `pages/dashboard-admin.html`.
 
-**Aturan:** pengajuan masuk Antrian Macet bila statusnya masih `In-Progress` (belum di-approve) dan **sudah >= 48 jam (2 hari) sejak tanggal pengajuan dibuat**
-(`reservasi.created_at` / `tgl_pengajuan`, bukan waktu masuk tahap). Lama tertahan = sekarang - tanggal pengajuan, ditampilkan sebagai "Tertahan N hari [M jam]".
-Frontend menerapkan ulang aturan 48 jam pada data yang diterima, jadi baris < 48 jam tidak ikut tampil walau dikirim server.
+**Aturan:** mengikuti view database `v_antrean_macet` (`03_view.sql` bagian 11) **tanpa mengubah view**: pengajuan berstatus `diproses` yang tidak ada aktivitas
+apa pun (riwayat `reservasi_riwayat`, atau tanggal dibuat bila belum ada riwayat) selama >= 3 hari. Lama tertahan = `hari_macet` dari view, ditampilkan sebagai "Tertahan N hari [M jam]".
+Frontend tidak menghitung ulang aturan; semua baris dari server dianggap macet. Kartu statistik, badge sidebar, dan `v_rekap_admin.macet` memakai view yang sama.
 
-Endpoint (sudah ada di `backend/api/admin/`). **Jalankan dulu `database/07_antrian_macet.sql`** (kolom `users.no_hp` dan tabel `reservasi_pengingat`):
-
-**`GET admin/antrian_macet.php`** -> hanya role admin; kirim pengajuan `In-Progress` (disarankan sudah disaring >= 48 jam)
+**`GET admin/antrian_macet.php`** (admin) -> isi `v_antrean_macet` + join `v_reservasi`, tahap `menunggu` pada `reservasi_approval`, `users` (nama, email, `no_hp`), dan `log_aktivitas` (pengingat).
 ```json
-{ "status": "success", "data": [{
-  "id_reservasi": 11, "nomor_pengajuan": "ARENA-202612-0011", "nama_acara": "...", "nama_organisasi": "...",
-  "penanggung_jawab_nama": "...", "nama_gedung": "...", "tgl_pengajuan": "2026-12-07 08:00:00",
-  "tahap_ke": 2, "total_tahap": 3, "posisi_approval": "Ketua Jurusan TI",
+{ "status": "success", "batas_hari": 3, "total": 1, "data": [{
+  "id_reservasi": "2", "nomor_pengajuan": "ARENA-202612-0002", "nama_acara": "...", "nama_organisasi": "...",
+  "penanggung_jawab_nama": "...", "nama_gedung": "...", "tgl_pengajuan": "2026-12-08 08:00:00", "aktivitas_terakhir": "2026-12-12 08:14:47",
+  "hari_macet": 4, "jam_macet": 102, "tahap_ke": 1, "total_tahap": 2, "posisi_approval": "Kajur",
   "nama_approver": "Dr. Budi Santoso", "kontak_approver": "0812-3456-7890", "email_approver": "budi@polinema.ac.id",
-  "pengingat_terakhir": { "waktu": "2026-12-15 10:54:00", "kanal": "whatsapp" },
-  "jumlah_pengingat": 2 }] }
+  "pengingat_terakhir": { "waktu": "2026-12-16 11:14:47", "kanal": "whatsapp" }, "jumlah_pengingat": 2 }] }
 ```
-- `tgl_pengajuan` wajib ada (format `YYYY-MM-DD HH:MM:SS`, waktu lokal); baris tanpa tanggal dilewati. `pengingat_terakhir` boleh `null`.
-- `kontak_approver` berasal dari `users.no_hp`; approver mengisinya lewat `auth/kontak.php`. Bila kosong, kartu menampilkan "Nomor telepon / WhatsApp belum tersedia".
-- Riwayat pengingat disimpan di tabel `reservasi_pengingat` (dicocokkan per pengajuan + approver yang sedang menunggu).
+- `kontak_approver` dari `users.no_hp` (diisi approver lewat `auth/kontak.php`, kolom dari `06_tambah_no_hp_users.sql`); kosong bila belum diisi atau kolom belum ada.
+- Waktu dikirim dalam WIB (`YYYY-MM-DD HH24:MI:SS`).
 
 **`POST admin/kirim_pengingat.php`** JSON `{ id_reservasi, kanal: "app"|"email"|"whatsapp", pesan }`
-- `app`: tampil sebagai kotak "Pengingat dari Admin TU" pada kartu pengajuan di dashboard approver (`get_pending.php` -> `pengingat_admin`).
-- `email` / `whatsapp`: hanya mencatat riwayat. Pengiriman sebenarnya lewat aplikasi email (`mailto:` memakai `siapkan_reminder.php`) atau `https://wa.me/<nomor>?text=...` di komputer admin.
-- Respons: `{ "status": "success", "message": "..." }`
-
-Cadangan bila `antrian_macet.php` belum ada: frontend menghitung dari `cari_reservasi.php` (status In-Progress) selama baris memuat `tgl_pengajuan` atau `created_at`; baris tanpa tanggal dilewati dan halaman menampilkan catatan.
-Tanpa `kirim_pengingat.php`, kanal "Notifikasi aplikasi" menampilkan pesan gagal; kanal Email dan WhatsApp tetap berjalan, dan catatan "pengingat terakhir" disimpan di browser admin (localStorage).
+- Hanya untuk pengajuan yang ada di `v_antrean_macet`. Dicatat di `log_aktivitas`: aksi `Kirim Pengingat`, target `<nomor_pengajuan> ke <nama approver> (<kanal>)`. Tidak ada tabel baru; teks pesan tidak disimpan.
+- `app`: tampil sebagai kotak "Pengingat dari Admin TU" di kartu pengajuan dashboard approver (`approver/get_pending.php` -> `pengingat_admin`).
+- `email` / `whatsapp`: hanya riwayat; pengiriman lewat `mailto:` (`siapkan_reminder.php`) atau `https://wa.me/<nomor>?text=...` di komputer admin.
+- Format `target` dibaca oleh `antrian_macet.php` dan `get_pending.php`; ubah ketiganya bersamaan.

@@ -18,20 +18,19 @@ try {
     $stmt->execute([':id_approver' => $_SESSION['id_user']]); 
     $data_pending = petakan_reservasi($stmt->fetchAll(PDO::FETCH_ASSOC));
 
-    // Pengingat dari Admin TU (kanal 'app') untuk pengajuan yang sedang menunggu saya; abaikan bila tabelnya belum dimigrasi.
+    // Pengingat Admin TU (kanal 'app') dibaca dari log_aktivitas (aksi 'Kirim Pengingat', target '<nomor> ke <nama saya> (app)').
     $pengingat = [];
     try {
-        if ($pdo->query("SELECT to_regclass('reservasi_pengingat') IS NOT NULL")->fetchColumn()) {
-            $stmt_p = $pdo->prepare("SELECT DISTINCT ON (reservasi_id) reservasi_id, pesan,
-                                            to_char(dikirim_pada, 'YYYY-MM-DD HH24:MI:SS') AS waktu
-                                     FROM reservasi_pengingat
-                                     WHERE approver_id = :a AND kanal = 'app'
-                                     ORDER BY reservasi_id, dikirim_pada DESC");
-            $stmt_p->execute([':a' => $_SESSION['id_user']]);
-            foreach ($stmt_p->fetchAll(PDO::FETCH_ASSOC) as $p) { $pengingat[(string)$p['reservasi_id']] = $p; }
-        }
+        $stmt_n = $pdo->prepare("SELECT nama FROM users WHERE id = :id");
+        $stmt_n->execute([':id' => $_SESSION['id_user']]);
+        $nama_saya = (string)$stmt_n->fetchColumn();
+        $stmt_p = $pdo->query("SELECT target, to_char(waktu AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI:SS') AS waktu
+                               FROM log_aktivitas WHERE aksi = 'Kirim Pengingat' AND target LIKE '%(app)'
+                               ORDER BY waktu DESC LIMIT 500");
+        $log_p = $stmt_p->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {
         error_log("get_pending.php (pengingat): " . $e->getMessage());
+        $nama_saya = ''; $log_p = [];
     }
 
     foreach ($data_pending as &$item) {
@@ -43,7 +42,11 @@ try {
         $item['nama_tahap']     = label_jabatan($item['sebagai_jabatan'] ?? '');
         $item['jumlah_revisi']  = (int)($item['versi_proposal'] ?? 1);
         $item['total_tahap']    = (int)($item['total_tahap'] ?? 1);
-        $item['pengingat_admin'] = $pengingat[$item['id_reservasi']] ?? null;
+        $item['pengingat_admin'] = null;   // pengingat terbaru (log diurutkan terbaru dulu) untuk pengajuan ini + saya
+        $awal = ($item['nomor_pengajuan'] ?? '') . ' ke ' . $nama_saya . ' (';
+        foreach ($log_p as $lp) {
+            if ($nama_saya !== '' && strpos($lp['target'], $awal) === 0) { $item['pengingat_admin'] = ["waktu" => $lp['waktu']]; break; }
+        }
     }
     unset($item);
 

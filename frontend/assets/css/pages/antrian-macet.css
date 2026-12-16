@@ -5,8 +5,7 @@
    ===================================================================== */
 
 /* ---------- Menu sidebar ---------- */
-.menu-item .ic-macet { color: #DC2626; }
-.menu-item.active .ic-macet { color: #fff; }
+.menu-item .ic-macet { color: inherit; }
 .menu-badge {
   margin-left: auto; flex: none;
   min-width: 22px; height: 20px; padding: 0 7px;
@@ -97,8 +96,6 @@ html[data-theme="dark"] .stat .value.text-red-600 { color: #F87171; }
 
 /* ---------- Mode gelap ---------- */
 html[data-theme="dark"] .text-red-600 { color: #F87171; }
-html[data-theme="dark"] .menu-item .ic-macet { color: #F87171; }
-html[data-theme="dark"] .menu-item.active .ic-macet { color: #fff; }
 html[data-theme="dark"] .stat-link:hover { border-color: rgba(248, 113, 113, .6); box-shadow: none; }
 html[data-theme="dark"] .stat-link .hint { color: #F87171; }
 html[data-theme="dark"] .mc-note { background: rgba(59, 130, 246, .12); border-color: rgba(59, 130, 246, .4); color: #93C5FD; }

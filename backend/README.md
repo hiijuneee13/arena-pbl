@@ -30,8 +30,8 @@ File `config/storage.php` (S3) **tidak lagi dipakai**.
 | `satpam/dashboard_satpam.php` | GET | satpam | Jadwal gedung tugas |
 | `satpam/scan_qr.php?kode=` | GET | satpam | Validasi QR |
 | `admin/dashboard_admin.php`, `rekap_pemakaian.php` | GET | admin | Rekap, antrean macet, semua reservasi |
-| `admin/antrian_macet.php` | GET | admin | Pengajuan `diproses` yang >= 48 jam sejak dibuat + approver, kontak (`users.no_hp`), pengingat terakhir |
-| `admin/kirim_pengingat.php` | POST JSON `{id_reservasi,kanal:'app'\|'email'\|'whatsapp',pesan}` | admin | Catat pengingat ke approver; kanal `app` tampil di dashboard approver (`get_pending.php` -> `pengingat_admin`) |
+| `admin/antrian_macet.php` | GET | admin | Isi view `v_antrean_macet` (>= 3 hari tanpa aktivitas) + approver, kontak (`users.no_hp`), pengingat terakhir |
+| `admin/kirim_pengingat.php` | POST JSON `{id_reservasi,kanal:'app'\|'email'\|'whatsapp',pesan}` | admin | Catat pengingat ke `log_aktivitas` (tanpa tabel baru); kanal `app` tampil di dashboard approver (`get_pending.php` -> `pengingat_admin`) |
 | `admin/get_gedung.php`, `update_status_gedung.php` | GET / POST JSON | admin | Daftar gedung ringkas, aktif/nonaktif gedung |
 | `admin/get_jadwal_global.php` | GET | admin/satpam/approver | Jadwal global |
 | `admin/get_alur_gedung.php`, `get_satpam_gedung.php`, `get_users.php` | GET | admin | Alur per gedung (dengan jabatan_id & cakupan), semua satpam + gedung tugasnya, daftar akun |
