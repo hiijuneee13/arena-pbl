@@ -152,13 +152,13 @@
     </section>
 
     <!-- ================= VIEW 2B: ANTRIAN MACET ================= -->
-    <!-- Daftar pengajuan yang tertahan di satu approver/biro lebih dari batas hari; diisi oleh assets/js/admin-macet.js. -->
+    <!-- Daftar pengajuan yang tertahan di satu approver/biro >= 48 jam sejak tanggal pengajuan; diisi oleh assets/js/admin-macet.js. -->
     <section class="view" data-view="macet">
       <div class="card">
         <div class="card-head">
           <div>
             <h2>Antrian Macet</h2>
-            <p class="card-sub">Pengajuan yang tertahan di satu approver/biro lebih dari <b id="macet-batas">3</b> hari. Hubungi approver atau kirim pengingat langsung dari sini.</p>
+            <p class="card-sub">Pengajuan yang belum di-approve dan sudah <b>&ge; 48 jam (2 hari)</b> sejak tanggal pengajuan dibuat. Hubungi approver atau kirim pengingat langsung dari sini.</p>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" id="macet-refresh">&#8634; Muat Ulang</button>
         </div>
