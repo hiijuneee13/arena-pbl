@@ -372,6 +372,12 @@
   .view[data-view="jadwal"] > .card { padding: 12px; }
 }
 
+/* Laptop 1024-1439px: sidebar sedikit lebih ramping agar padding kolom Peminjam muat */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .app { grid-template-columns: 200px minmax(0, 1fr); }
+  .view[data-view="jadwal"] > .card { padding: 12px 10px; }
+}
+
 /* Tabel jadwal (dipakai untuk "Hari Ini" dan "Tanggal Terpilih"). Geser horizontal hanya sebagai cadangan. */
 .table-wrap:has(#tbl-hari-ini) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 #tbl-hari-ini { width: 100%; table-layout: auto; border-collapse: collapse; }
@@ -434,8 +440,9 @@
   #tbl-hari-ini td { border-bottom: 1px solid #F1F5F9; }
   #tbl-hari-ini tr > :last-child { border-right: 0; }
   #tbl-hari-ini tbody tr:last-child > td { border-bottom: 0; }
-  #tbl-hari-ini .col-waktu, #tbl-hari-ini .col-tanggal, #tbl-hari-ini .col-status,
-  #tbl-hari-ini td[colspan] { text-align: center; }
+  #tbl-hari-ini .col-waktu, #tbl-hari-ini .col-peminjam, #tbl-hari-ini .col-tanggal,
+  #tbl-hari-ini .col-acara, #tbl-hari-ini .col-status, #tbl-hari-ini td[colspan] { text-align: center; }
+  #tbl-hari-ini th.col-peminjam, #tbl-hari-ini td.col-peminjam { padding-left: 16px; padding-right: 16px; }
   html[data-theme="dark"] .table-wrap:has(#tbl-hari-ini) { border-color: #334155; }
   html[data-theme="dark"] #tbl-hari-ini th { background: #0F172A; border-color: #334155; }
   html[data-theme="dark"] #tbl-hari-ini td { border-color: #334155; }
