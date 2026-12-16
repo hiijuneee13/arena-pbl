@@ -1204,7 +1204,7 @@
   // Tampilkan tabel jadwal untuk tanggal terpilih lalu gambar ulang kalender.
   function renderJadwal() {
     const today = hariIni();
-    const baris = (j) => `<tr><td class="col-waktu">${esc(UI.fmtJam(j.jam_mulai))} - ${esc(UI.fmtJam(j.jam_selesai))}</td><td class="col-lokasi">${lokasiHtml(j.lokasi)}</td><td class="col-peminjam">${esc(namaPeminjam(j.nama_organisasi))}</td>`
+    const baris = (j) => `<tr><td class="col-waktu">${esc(UI.fmtJam(j.jam_mulai))} - ${esc(UI.fmtJam(j.jam_selesai))}</td><td class="col-lokasi"><div class="lokasi-wrap">${lokasiHtml(j.lokasi)}</div></td><td class="col-peminjam">${esc(namaPeminjam(j.nama_organisasi))}</td>`
       + `<td class="col-tanggal">${esc(labelTgl(j))}</td><td class="col-acara">${esc(j.nama_acara)}</td><td class="col-status">${UI.badge(statusJadwal(j))}</td></tr>`;
     const tgl = tglAktif(), hariIniAktif = tgl === today;
     const rows = jadwalDipilih().filter((j) => jatuhPada(j, tgl));

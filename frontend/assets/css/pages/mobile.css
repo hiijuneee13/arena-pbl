@@ -1,0 +1,195 @@
+/* =====================================================================
+   ARENA - mobile.css  (lapisan penyempurnaan tampilan HP)
+   Dimuat PALING AKHIR di semua halaman dashboard (setelah main.css dan css halaman,
+   sebelum dark.css) sehingga aturan di sini menang atas aturan lama tanpa !important.
+   Desktop (>=1025px) dan tablet (768-1024px) tidak diubah, kecuali dinyatakan lain.
+
+   Isi:
+   1. Dasar & tipografi HP          5. Tabel -> kartu (isi sel & tombol aksi)
+   2. Topbar mobile                 6. Filter, pill status, toolbar
+   3. Jarak & area sentuh tombol    7. Kalender bulanan + agenda hari terpilih
+   4. Kartu statistik 2 kolom       8. Modal & form, tabel yang digeser
+   ===================================================================== */
+
+/* Elemen agenda kalender tidak tampil di desktop/tablet. */
+.cal-agenda { display: none; }
+
+@media (max-width: 767px) {
+
+  /* ---------- 1. Dasar & tipografi ---------- */
+  html, body { overflow-x: hidden; max-width: 100%; }
+  .app { padding: 10px 12px 12px; }
+  .main { padding: 12px 0 32px; }
+  .main, .view, .card, .card-head, .card-head > *, .toolbar > *, .grid > *, .split > * { min-width: 0; }
+  .card { padding: 16px 14px; }
+  .card-head h2, .card h2, .card-title { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+  .card-sub, .page-sub, .sub { font-size: 12.5px; line-height: 1.55; }
+  .page-title { font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
+  .card, .req, .mc-item, .table td, .table th { overflow-wrap: anywhere; }
+  /* 16px mencegah iOS memperbesar layar otomatis saat kolom diisi */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea,
+  .input, .select, .textarea, .as-input { font-size: 16px; }
+
+  /* ---------- 2. Topbar mobile (hamburger + logo + avatar) ---------- */
+  .m-topbar { top: 6px; padding: 0 8px; gap: 10px; }
+  .m-topbar .m-brand { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-topbar .m-burger, .m-topbar .m-avatar { flex: none; }
+  .page-head { margin-bottom: 12px; }
+
+  /* ---------- 3. Jarak & area sentuh ---------- */
+  .btn, .btn-sm, .dropdown-btn, .mc-mini, .text-link, .lt-reset, .as-empty-btn,
+  .menu-item, .help, .logout, .alur-shortcut, .btn-link-action, .pf-tab-btn {
+    min-height: 40px;
+  }
+  .btn, .btn-sm { padding-top: 8px; padding-bottom: 8px; padding-left: 14px; padding-right: 14px; line-height: 1.25; }
+  .mc-mini { padding-left: 12px; padding-right: 12px; }
+  .lt-pages button { min-width: 40px; height: 40px; }
+  /* Semua kelompok tombol: boleh turun baris + jarak 10px */
+  .actions, .head-actions, .step-actions, .mc-actions, .mc-phone-btns, .forgot-actions,
+  .modal .actions, .confirm-modal .actions, .catatan-modal .actions, .req .actions, .req .btns,
+  .bantuan-contact-actions, .pf-photo-actions {
+    display: flex; flex-wrap: wrap; gap: 10px;
+  }
+  .step-actions, .modal .actions, .confirm-modal .actions, .catatan-modal .actions, .forgot-actions { gap: 10px; }
+  .step-actions .btn, .mc-actions .btn { flex: 1 1 140px; }
+  .btn + .btn { margin-left: 0; }
+  /* Dua tombol sejajar (mis. "Salin" & "WhatsApp"): bagi rata */
+  .mc-phone-btns { width: 100%; }
+  .mc-phone-btns .mc-mini { flex: 1 1 0; justify-content: center; }
+
+  /* ---------- 4. Kartu statistik: 2 kolom proporsional ---------- */
+  .stat-row, .grid:has(> .card.stat), .grid:has(> .stat) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  }
+  .stat-row > .stat:last-child:nth-child(odd),
+  .grid > .card.stat:last-child:nth-child(odd), .grid > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .card.stat { padding: 12px 14px; min-height: 0; }
+  .card.stat .label { font-size: 12px; line-height: 1.3; }
+  .card.stat .value { font-size: 24px; line-height: 1.2; margin-top: 4px; }
+  .card.stat .hint { font-size: 11.5px; margin-top: 2px; }
+
+  /* ---------- 5. Tabel -> kartu: isi sel & tombol aksi ---------- */
+  .table.rcards td { align-items: flex-start; gap: 12px; }
+  .table.rcards td .td-v { flex: 1 1 auto; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+  .table.rcards td .td-v > small, .table.rcards td .td-v > .muted, .table.rcards td .td-v > div { display: block; }
+  .table.rcards td .td-v small { display: block; margin-top: 2px; font-weight: 500; }
+  /* kolom pertama = judul kartu */
+  .table.rcards td:first-child .td-v { text-align: left; }
+  /* sel yang berisi tombol: tombol turun ke baris sendiri, wrap, jarak 8-10px */
+  .table.rcards td.td-actions { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 10px; }
+  .table.rcards td.td-actions::before { max-width: none; }
+  .table.rcards td.td-actions .td-v { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; text-align: left; width: 100%; }
+  .table.rcards td.td-actions .td-v > .btn, .table.rcards td.td-actions .td-v > button { flex: 1 1 auto; min-width: 96px; justify-content: center; margin: 0; }
+  .table.rcards td.td-actions .td-v > .alur-warn { width: 100%; }
+  .table.rcards td .btn + .btn { margin-left: 0; }
+  .table.rcards td .badge, .table.rcards td .pill { max-width: 100%; white-space: normal; }
+  .table.rcards tr { padding: 8px 14px; margin-bottom: 12px; }
+
+  /* ---------- 6. Filter, pill status, toolbar ---------- */
+  .seg { display: flex; flex-wrap: wrap; width: 100%; height: auto; gap: 6px; padding: 4px; border-radius: 16px; }
+  .seg button { flex: 1 1 auto; height: auto; min-height: 40px; padding: 6px 12px; white-space: nowrap; justify-content: center; }
+  .gf-bar, .as-bar { gap: 10px; }
+  .gf-search { flex: 1 1 100%; max-width: none; height: 44px; }
+  .as-input, .lt-field .as-input, .lt-field .input, .lt-field .select, .gf-search { height: 44px; }
+  /* ListTools.bar menyisipkan CSS-nya sendiri saat runtime; "body" menaikkan spesifisitas agar menang */
+  body .lt-bar { gap: 10px; }
+  body .lt-field label { font-size: 11px; }
+  body .lt-reset { height: 44px; border: 1px solid var(--btn-border) !important; background: transparent; }
+  .toolbar { gap: 10px; }
+  .toolbar > .btn, .filters > .btn { width: 100%; justify-content: center; }
+  .dropdown-menu { max-height: min(280px, 50vh); overflow-y: auto; }
+  .dropdown-menu li { min-height: 40px; display: flex; align-items: center; }
+  .lt-pager { gap: 12px; }
+
+  /* ---------- 7. Kalender bulanan ---------- */
+  /* toolbar kalender: judul & filter satu baris penuh, tombol bulan berdampingan */
+  .toolbar.cal-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+  .toolbar.cal-toolbar > * { width: auto; min-width: 0; }
+  .toolbar.cal-toolbar > #cal-title, .toolbar.cal-toolbar > #filter-gedung, .toolbar.cal-toolbar > .cal-month { grid-column: 1 / -1; }
+  .toolbar.cal-toolbar > .spacer { display: none; }
+  .toolbar.cal-toolbar > #filter-gedung > .dropdown, .toolbar.cal-toolbar .dropdown-btn { width: 100%; }
+  .toolbar.cal-toolbar #cal-prev, .toolbar.cal-toolbar #cal-next { width: 100%; justify-content: center; white-space: nowrap; }
+  .cal-month { text-align: center; }
+
+  .cal { gap: 4px; }
+  /* header hari: Mahasiswa memakai data-s (3 huruf) agar tidak terpotong */
+  .cal .dow { font-size: 10.5px; letter-spacing: 0; padding: 4px 0; overflow: hidden; white-space: nowrap; }
+  /* "body .view" menaikkan spesifisitas di atas .view[data-view="jadwal"] .cal .dow (css Mahasiswa) */
+  body .view .cal .dow[data-s] { font-size: 0; padding: 4px 0; }
+  body .view .cal .dow[data-s]::before { content: attr(data-s); font-size: 10.5px; font-weight: 600; }
+  .cal .cell { min-height: 52px; padding: 5px 3px; border-radius: 8px; overflow: hidden; }
+  .cal .cell small, .cal .cell > :first-child { font-size: 12px; text-align: center; justify-self: center; }
+  .cal .cell:not(.blank) { cursor: pointer; }
+  /* titik penanda acara: hanya penanda; ketuk sel untuk membuka agenda */
+  .cal .cell .badge { pointer-events: none; }
+  .cal .cell .badge:nth-of-type(n+5) { display: none; }
+  .cal .cell .badge.klik, .cal .cell .badge.klik:hover { transform: none; box-shadow: none; filter: none; }
+  .cal .cell { justify-content: center; }
+  .cal .cell.agenda-sel { border-color: var(--accent); background: rgba(37, 99, 235, .08); box-shadow: 0 0 0 1px var(--accent) inset; }
+
+  .cal-agenda { display: block; margin-top: 14px; }
+  .cal-agenda-h { font: 700 13.5px var(--font-main, inherit); color: var(--text-pure, #020617); margin: 0 0 8px; }
+  .cal-agenda-empty { font-size: 13px; color: var(--muted); padding: 12px 14px; border: 1px dashed var(--btn-border); border-radius: 12px; text-align: center; }
+  .cal-agenda-item {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 48px;
+    margin: 0 0 8px; padding: 10px 14px 10px 16px; text-align: left; cursor: pointer;
+    background: var(--panel, #fff); color: var(--text, #0F172A);
+    border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; font: inherit;
+  }
+  .cal-agenda-item.warn { border-left-color: var(--amber); }
+  .cal-agenda-item.wait { border-left-color: var(--amber); border-style: dashed; border-left-style: solid; }
+  .cal-agenda-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .cal-agenda-item .cai-t { font-weight: 700; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+  .cal-agenda-item .cai-s { font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+
+  /* ---------- 8. Modal, form, tabel yang digeser ---------- */
+  .modal, .confirm-modal, .pdf-modal, .catatan-modal, .forgot-modal { padding: 18px 16px; }
+  .modal .actions, .confirm-modal .actions, .catatan-modal .actions, .step-actions { flex-direction: column-reverse; align-items: stretch; }
+  .modal .actions .btn, .confirm-modal .actions .btn, .catatan-modal .actions .btn, .step-actions .btn { width: 100%; flex: none; }
+  .pf-form-row { grid-template-columns: minmax(0, 1fr); }
+  .table-wrap { position: relative; max-width: 100%; border-radius: 10px; }
+  /* tabel lebar yang digeser: kolom tidak terlalu sempit + isyarat geser di tepi kanan */
+  .table-wrap > .table:not(.rcards) { min-width: 720px; }
+  .table-wrap > .table:not(.rcards) th, .table-wrap > .table:not(.rcards) td { white-space: nowrap; }
+  .table-wrap > .table:not(.rcards) td.wrap, .table-wrap > .table:not(.rcards) td:first-child { white-space: normal; min-width: 150px; }
+  .table-wrap { background:
+      linear-gradient(to right, var(--panel, #fff) 30%, rgba(255, 255, 255, 0)) left center / 28px 100% no-repeat local,
+      linear-gradient(to left, var(--panel, #fff) 30%, rgba(255, 255, 255, 0)) right center / 28px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, .18), rgba(15, 23, 42, 0)) left center / 10px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, .18), rgba(15, 23, 42, 0)) right center / 10px 100% no-repeat scroll; }
+  .toast-wrap { bottom: 12px; }
+}
+
+/* Sel kalender sempit (<=600px): acara berupa titik bulat seragam 8px (css Mahasiswa membuatnya oval 16x8) */
+@media (max-width: 600px) {
+  body .view[data-view] .cal .cell .badge, body .cal .cell .badge {
+    font-size: 0; width: 8px; height: 8px; min-width: 0; padding: 0; border-radius: 50%; flex: none; display: inline-block;
+  }
+  body .cal .cell .badge:nth-of-type(n+5) { display: none; }
+  .cal .cell { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; align-items: flex-start; gap: 3px; }
+  .cal .cell small, .cal .cell > :first-child { flex: 0 0 100%; }
+}
+
+/* Layar sangat sempit (<=359px): kartu statistik kembali 1 kolom */
+@media (max-width: 359px) {
+  .stat-row, .grid:has(> .card.stat), .grid:has(> .stat) { grid-template-columns: minmax(0, 1fr); }
+  .toolbar.cal-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .seg button { flex: 1 1 100%; }
+}
+
+/* Tablet kecil / HP landscape (481-767px): kartu statistik 3 kolom bila ada 3/5/6 kartu agar tidak terlalu tinggi */
+@media (min-width: 481px) and (max-width: 767px) {
+  .stat-row:has(> .stat:nth-child(3)):not(:has(> .stat:nth-child(4))),
+  .grid:has(> .card.stat:nth-child(3)):not(:has(> .card.stat:nth-child(4))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat-row:has(> .stat:nth-child(3)):not(:has(> .stat:nth-child(4))) > .stat:last-child:nth-child(odd),
+  .grid:has(> .card.stat:nth-child(3)):not(:has(> .card.stat:nth-child(4))) > .card.stat:last-child:nth-child(odd) { grid-column: auto; }
+}
+
+/* ---------- Mode gelap untuk elemen baru ---------- */
+html[data-theme="dark"] .cal-agenda-item { background: #1E293B; border-color: #334155; color: #E2E8F0; }
+html[data-theme="dark"] .cal-agenda-item .cai-s { color: #94A3B8; }
+html[data-theme="dark"] .cal-agenda-h { color: #F8FAFC; }
+html[data-theme="dark"] .cal-agenda-empty { border-color: #475569; color: #94A3B8; }
+html[data-theme="dark"] .cal .cell.agenda-sel { background: rgba(59, 130, 246, .16); }
+html[data-theme="dark"] .table-wrap { background: none; }
+html[data-theme="dark"] body .lt-reset { border-color: #475569 !important; color: #CBD5E1; }

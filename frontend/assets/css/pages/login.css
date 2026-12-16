@@ -673,3 +673,11 @@ body {
     .login-page .title { font-size: 20px; }
     .fg-otp { letter-spacing: 3px; }
 }
+
+/* ===== Area sentuh HP (tombol/ikon/checkbox minimal ~40px) ===== */
+@media (max-width: 480px) {
+    .forgot-link { min-height: 40px; display: inline-flex; align-items: center; }
+    .toggle-pwd { width: 40px; height: 40px; }
+    .remember-me { min-height: 40px; align-items: center; }
+    .remember-me input[type="checkbox"] { width: 20px; height: 20px; }
+}

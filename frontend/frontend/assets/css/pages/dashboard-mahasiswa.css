@@ -358,26 +358,67 @@
 .pilih-panel .pilih-row .dd-tag-ok { color: #166534; background: #F0FDF4; }
 @media (max-width: 480px) { .pilih-panel .pilih-row .dd-meta { min-width: 0; } }
 
-/* ---------- Tabel "Jadwal Aktif Hari Ini": proporsi kolom, wrapping, dan perataan ---------- */
-#tbl-hari-ini { width: 100%; table-layout: auto; }
-.table-wrap:has(#tbl-hari-ini) { overflow-x: auto; }                     /* layar sempit: geser horizontal, bukan memotong teks */
-#tbl-hari-ini th, #tbl-hari-ini td { vertical-align: top; }
-#tbl-hari-ini .col-waktu   { white-space: nowrap; width: 1%; }           /* "08.00 - 17.00" selalu satu baris */
-#tbl-hari-ini .col-lokasi  { min-width: 280px; width: 36%; }             /* kolom terluas */
-#tbl-hari-ini .col-peminjam{ min-width: 170px; }
-#tbl-hari-ini .col-tanggal { min-width: 130px; }
-#tbl-hari-ini .col-acara   { min-width: 200px; overflow-wrap: break-word; }   /* turun baris di spasi, tidak per kata */
-#tbl-hari-ini .col-status  { white-space: nowrap; width: 1%; }
+/* ---------- Menu "Jadwal Acara Real-Time": kepadatan setara zoom ~80%, tabel proporsional ---------- */
+.view[data-view="jadwal"] > .card { padding: 14px 16px; }
+.view[data-view="jadwal"] > .card + .card { margin-top: 12px; }
+.view[data-view="jadwal"] .card-title { font-size: 15px; margin-bottom: 6px; }
+.view[data-view="jadwal"] #sub-jadwal { font-size: 12.5px; margin: 2px 0 10px; }
 
-/* Rincian lokasi di dalam tabel: label kiri 130px tetap, nilai di kanan, sejajar baseline */
-#tbl-hari-ini .lokasi { gap: 6px 0; }
-#tbl-hari-ini .lokasi > div { grid-template-columns: 130px 1fr; column-gap: 10px; align-items: baseline; }
-#tbl-hari-ini .lokasi dt, #tbl-hari-ini .lokasi dd { line-height: 1.5; }
-#tbl-hari-ini .lokasi .tags { align-items: baseline; }
+/* Pembungkus tabel: geser horizontal bila layar sempit (setara Tailwind overflow-x-auto), kolom tidak bertabrakan */
+.table-wrap:has(#tbl-hari-ini) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+#tbl-hari-ini { width: 100%; min-width: 1080px; table-layout: auto; border-collapse: collapse; }
+#tbl-hari-ini th { padding: 8px 10px; font-size: 12px; white-space: nowrap; vertical-align: middle; letter-spacing: .01em; }
+#tbl-hari-ini td { padding: 12px 10px; font-size: 13px; line-height: 1.5; vertical-align: top; }
+#tbl-hari-ini th:first-child, #tbl-hari-ini td:first-child { padding-left: 8px; }
+#tbl-hari-ini th:last-child,  #tbl-hari-ini td:last-child  { padding-right: 8px; }
 
-/* Badge "Seluruh ruangan & fasilitas gedung" lebih ringkas (persegi membulat, bukan pil besar) */
-#tbl-hari-ini .tag-utuh { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 1.5; }
-@media (max-width: 560px) { #tbl-hari-ini .lokasi > div { grid-template-columns: 1fr; row-gap: 2px; } }
+/* Lebar kolom: Lokasi terluas, Waktu/Tanggal/Status dikunci satu baris (setara whitespace-nowrap) */
+#tbl-hari-ini .col-waktu    { white-space: nowrap; width: 104px; }
+#tbl-hari-ini .col-lokasi   { width: 42%; min-width: 480px; }
+#tbl-hari-ini .col-peminjam { width: 16%; min-width: 165px; overflow-wrap: break-word; }
+#tbl-hari-ini .col-tanggal  { white-space: nowrap; width: 130px; }
+#tbl-hari-ini .col-acara    { width: 14%; min-width: 130px; overflow-wrap: break-word; }
+#tbl-hari-ini .col-status   { white-space: nowrap; width: 96px; text-align: right; }   /* badge rapat ke sisi kanan */
+#tbl-hari-ini th.col-status { text-align: right; }
+#tbl-hari-ini .col-status .badge { font-size: 11px; padding: 3px 12px; }
+
+/* Rincian lokasi: Gedung | Lantai | Ruangan & Fasilitas sejajar horizontal (label di atas, nilai di bawah).
+   Lebar kolom tetap supaya lurus antar-baris tabel. */
+#tbl-hari-ini .lokasi-wrap { display: grid; grid-template-columns: 156px 92px minmax(180px, 1fr); column-gap: 14px; row-gap: 0; }
+#tbl-hari-ini .lokasi { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid;
+  grid-template-rows: auto auto; row-gap: 2px; margin: 0; padding: 0; }
+#tbl-hari-ini .lokasi + .lokasi { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #CBD5E1; }
+#tbl-hari-ini .lokasi > div { display: contents; }
+#tbl-hari-ini .lokasi > div:nth-child(1) > * { grid-column: 1; }
+#tbl-hari-ini .lokasi > div:nth-child(2) > * { grid-column: 2; }
+#tbl-hari-ini .lokasi > div:nth-child(3) > * { grid-column: 3; }
+#tbl-hari-ini .lokasi dt { grid-row: 1; font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.4; white-space: nowrap; }
+#tbl-hari-ini .lokasi dd { grid-row: 2; font-size: 13px; font-weight: 600; line-height: 1.5; overflow-wrap: break-word; }  /* "Open Theater (Grater)" muat satu baris di 180px */
+#tbl-hari-ini .lokasi > div:nth-child(2) dd { white-space: nowrap; }
+#tbl-hari-ini .lokasi dd.tags { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: flex-start; white-space: normal; }
+#tbl-hari-ini .lokasi .tag { white-space: nowrap; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 1.5; }
+
+/* Badge "Seluruh ruangan & fasilitas gedung" ringkas; kalimat panjang boleh membungkus di spasi */
+#tbl-hari-ini .tag-utuh { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 1.5; white-space: normal !important; }
+
+/* Layar kecil: kembali ke susunan label-kiri/nilai-kanan, tabel tetap bisa digeser */
+@media (max-width: 560px) {
+  #tbl-hari-ini .lokasi-wrap { grid-template-columns: 1fr; }
+  #tbl-hari-ini .lokasi { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 6px; }
+  #tbl-hari-ini .lokasi > div { display: grid; grid-template-columns: 1fr; row-gap: 1px; }
+  #tbl-hari-ini .lokasi > div > * { grid-column: auto !important; grid-row: auto !important; }
+}
+
+#btn-ke-hari-ini[hidden] { display: none !important; }   /* .btn memaksa display, sehingga atribut hidden tidak berlaku */
+
+/* Kalender bulanan di bawah tabel: lebih ringkas agar utuh dalam satu area pandang */
+.view[data-view="jadwal"] .toolbar { gap: 8px; margin-bottom: 10px; }
+.view[data-view="jadwal"] .cal-month { padding: 6px 14px; font-size: 14px; }
+.view[data-view="jadwal"] .cal { gap: 6px; }
+.view[data-view="jadwal"] .cal .dow { font-size: 11px; padding: 2px 0; }
+.view[data-view="jadwal"] .cal .cell { min-height: 66px; padding: 5px 7px; gap: 3px; border-radius: 10px; }
+.view[data-view="jadwal"] .cal .cell small { font-size: 11.5px; }
+.view[data-view="jadwal"] .cal .cell .badge { font-size: 10px; padding: 2px 7px; }
 
 /* ---------- Step 5: ringkasan pengajuan ---------- */
 /* Aturan lama ".confirm-box dl" ikut mengenai <dl class="lokasi"> di dalamnya (grid 160px) sehingga lokasi terhimpit.
