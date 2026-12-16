@@ -845,15 +845,16 @@
     st.textContent = `
       .lo-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
         background: rgba(0,0,0,.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-      .lo-box { box-sizing: border-box; width: calc(100% - 32px); max-width: 384px; max-height: calc(100% - 32px); overflow-y: auto;
-        padding: 24px; border-radius: 16px; background: #FFFFFF; color: #0F172A; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
-      .lo-icon { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #FEF2F2; color: #DC2626; }
-      .lo-icon svg { width: 24px; height: 24px; }
-      .lo-box h2 { margin: 0 0 8px; font-size: 18px; line-height: 1.35; color: inherit; }
-      .lo-box p { margin: 0 0 20px; font-size: 13.5px; line-height: 1.6; color: #475569; }
-      .lo-actions { display: flex; gap: 10px; }
-      .lo-actions button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+      .lo-box { box-sizing: border-box; width: calc(100% - 32px); max-width: 300px; max-height: calc(100% - 32px); overflow-y: auto;
+        padding: 20px; border-radius: 16px; background: #FFFFFF; color: #0F172A; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+      .lo-icon { width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #FEF2F2; color: #DC2626; }
+      .lo-icon svg { width: 20px; height: 20px; }
+      .lo-box h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 1.5; color: inherit; }
+      .lo-box p { margin: 0; font-size: 12px; line-height: 1.5; color: #64748B; }
+      .lo-actions { display: flex; gap: 8px; margin-top: 16px; }
+      .lo-actions button { flex: 1; padding: 6px 12px; border: 0; border-radius: 8px; font: inherit; font-size: 13px; line-height: 20px; font-weight: 600; cursor: pointer; }
       .lo-actions button:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+      @media (pointer: coarse) { .lo-actions button { min-height: 40px; } }
       .lo-batal { background: #F1F5F9; color: #334155; }
       .lo-batal:hover { background: #E2E8F0; }
       .lo-ya { background: #DC2626; color: #FFFFFF; }
@@ -875,7 +876,7 @@
     ov.innerHTML = `<div class="lo-box" role="alertdialog" aria-modal="true" aria-labelledby="lo-judul" aria-describedby="lo-pesan">
       <div class="lo-icon" aria-hidden="true">${LOGOUT_ICON}</div>
       <h2 id="lo-judul">Konfirmasi Keluar</h2>
-      <p id="lo-pesan">Apakah Anda yakin ingin keluar dari akun ini? Anda perlu masuk kembali untuk mengakses dashboard ARENA.</p>
+      <p id="lo-pesan">Apakah Anda yakin ingin keluar?</p>
       <div class="lo-actions">
         <button type="button" class="lo-batal">Batal</button>
         <button type="button" class="lo-ya">Ya, Keluar</button>
