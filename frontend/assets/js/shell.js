@@ -22,9 +22,9 @@
 
     const email = user.email || '';
     const org = user.organisasi && user.organisasi.nama_organisasi;
-    // Foto dan nomor HP saat ini (foto dari server; nomor HP diisi setelah dimuat dari database).
+    // Foto dan nomor HP saat ini (foto dari server, nomor HP dari sessionStorage).
     const currentPhoto = global.Auth ? Auth.getPhoto(email) : null;
-    const currentPhone = '';
+    const currentPhone = global.Auth ? Auth.getPhone(email) : '';
 
     const overlay = document.createElement('div');
     overlay.className = 'overlay profile-overlay';
@@ -272,18 +272,12 @@
       });
     };
 
-    // Isi kolom kontak dengan nomor yang tersimpan di database (tidak menimpa ketikan pengguna).
-    if (global.Auth) Auth.getPhone().then((r) => {
-      const input = $('#pf-input-phone');
-      if (input && r.ok && !input.value) input.value = r.no_hp;
-    });
-
-    // Event simpan nomor kontak ke database; validasi format dilakukan di backend (kontak.php).
-    $('#btn-save-phone').onclick = async () => {
-      const input = $('#pf-input-phone');
-      const r = await Auth.setPhone(input.value.trim());
-      if (r.ok) input.value = r.no_hp;
-      UI.toast(r.message, r.ok ? 'ok' : 'bad');
+    // Event Simpan Nomor HP
+    // Event simpan nomor kontak (tersimpan di browser saja, tidak memakai validasi format).
+    $('#btn-save-phone').onclick = () => {
+      const phone = $('#pf-input-phone').value.trim();
+      Auth.setPhone(email, phone);
+      UI.toast('Nomor kontak berhasil disimpan!', 'ok');
     };
 
     // Event Simpan Password
