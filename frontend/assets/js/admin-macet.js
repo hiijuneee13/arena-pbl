@@ -110,6 +110,7 @@
 
   // Ambil data: endpoint utama, lalu cadangan dari cari_reservasi.
   async function ambil() {
+    if (typeof API.antrianMacet !== 'function') { return { galat: 'api.js di server masih versi lama (fungsi antrianMacet tidak ada). Unggah ulang assets/js/api.js lalu muat ulang dengan Ctrl+F5.' }; }
     const res = await API.antrianMacet();
     if (res && res.status === 'success') {
       // Aturan macet diterapkan lagi di sini: >= 48 jam sejak tanggal pengajuan, apa pun isi respons server.
@@ -127,7 +128,11 @@
     let rows = [];
     for (let page = 1; page <= 5; page++) {
       const h = await API.cariReservasi({ status: 'In-Progress', page, per_page: 100 });
-      if (!h || h.status !== 'success') { if (page === 1) { return { galat: (res && res.message) || (h && h.message) || 'Data tidak dapat dimuat.' }; } break; }
+      if (!h || h.status !== 'success') { if (page === 1) {
+          const a = res && res.message ? `antrian_macet.php: ${res.message}` : 'antrian_macet.php: tidak ada respons valid';
+          const b = h && h.message ? `cari_reservasi.php: ${h.message}` : 'cari_reservasi.php: tidak ada respons valid';
+          return { galat: `${a}. ${b}.` };
+        } break; }
       rows = rows.concat(h.data || []);
       if (!(h.data || []).length || rows.length >= (Number(h.total) || 0)) { break; }
     }
@@ -152,7 +157,7 @@
       state.dimuat = !h.galat; state.waktuMuat = Date.now();
       segarkanBadge();
       return state;
-    }).catch(() => { state.galat = 'Data tidak dapat dimuat.'; state.dimuat = false; return state; })
+    }).catch((err) => { console.error('Antrian Macet:', err); state.galat = `Terjadi kesalahan: ${err && err.message ? err.message : err}`; state.dimuat = false; segarkanBadge(); return state; })
       .finally(() => { sedangMuat = null; });
     return sedangMuat;
   }
