@@ -383,10 +383,10 @@
 #tbl-hari-ini .col-peminjam { min-width: 220px; font-size: 12px; }
 #tbl-hari-ini .col-tanggal  { white-space: nowrap; }
 #tbl-hari-ini .col-acara    { min-width: 140px; overflow-wrap: break-word; }
-#tbl-hari-ini .col-status   { white-space: nowrap; text-align: right; }
+#tbl-hari-ini .col-status   { white-space: nowrap; }
 #tbl-hari-ini .col-status .badge { font-size: 11px; padding: 3px 10px; }
 #tbl-hari-ini .tgl { display: block; white-space: nowrap; }
-@media (min-width: 768px) and (max-width: 1439px) { #tbl-hari-ini th, #tbl-hari-ini td { padding-left: 5px; padding-right: 5px; } #tbl-hari-ini td.col-peminjam { font-size: 11.5px; } }
+@media (min-width: 768px) and (max-width: 1439px) { #tbl-hari-ini th, #tbl-hari-ini td { padding-left: 4px; padding-right: 4px; } #tbl-hari-ini td.col-peminjam { font-size: 11.5px; } }
 /* Layar 1280px ke atas: nama peminjam selalu satu baris */
 @media (min-width: 1280px) { #tbl-hari-ini td.col-peminjam { white-space: nowrap; } }
 
@@ -424,6 +424,21 @@
   #tbl-hari-ini td.col-peminjam{ order: 6; flex: 0 0 100%; margin-top: 8px; color: var(--muted); }
   #tbl-hari-ini .lokasi dd { white-space: normal; }
   #tbl-hari-ini tbody td[colspan] { flex: 1 1 100%; text-align: center; }
+}
+
+/* Tabel tablet/laptop: bingkai membulat, header berlatar lembut, garis antar-baris & antar-kolom (HP tetap memakai kartu) */
+@media (min-width: 768px) {
+  .table-wrap:has(#tbl-hari-ini) { border: 1px solid #E2E8F0; border-radius: 12px; }
+  #tbl-hari-ini th, #tbl-hari-ini td { vertical-align: middle; text-align: left; border: 0; border-right: 1px solid #F1F5F9; }
+  #tbl-hari-ini th { background: #F8FAFC; border-bottom: 1px solid #E2E8F0; }
+  #tbl-hari-ini td { border-bottom: 1px solid #F1F5F9; }
+  #tbl-hari-ini tr > :last-child { border-right: 0; }
+  #tbl-hari-ini tbody tr:last-child > td { border-bottom: 0; }
+  #tbl-hari-ini .col-waktu, #tbl-hari-ini .col-tanggal, #tbl-hari-ini .col-status,
+  #tbl-hari-ini td[colspan] { text-align: center; }
+  html[data-theme="dark"] .table-wrap:has(#tbl-hari-ini) { border-color: #334155; }
+  html[data-theme="dark"] #tbl-hari-ini th { background: #0F172A; border-color: #334155; }
+  html[data-theme="dark"] #tbl-hari-ini td { border-color: #334155; }
 }
 
 #btn-ke-hari-ini[hidden] { display: none !important; }   /* .btn memaksa display, sehingga atribut hidden tidak berlaku */
