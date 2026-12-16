@@ -3,7 +3,6 @@
 
   // Kunci-kunci sessionStorage: sesi login, nomor HP, penghitung kunci login, dan nama profil.
   const SESSION_KEY = 'arena_session';
-  const PHONE_KEY = 'arena_phones';
   const LOCK_KEY = 'arena_loginlock';
   const PROFILE_KEY = 'arena_profile_names';
   // Batas login: setelah 5 kali gagal berturut-turut, akun dikunci 5 menit (dalam milidetik).
@@ -88,13 +87,18 @@
     return { ok: r.status === 'success', message: r.message };
   }
 
-  // Nomor HP disimpan per email di sessionStorage (hanya di browser, tidak di database).
-  function loadPhones() { try { return JSON.parse(sessionStorage.getItem(PHONE_KEY)) || {}; } catch(e) { return {}; } }
-  function getPhone(email) { return loadPhones()[String(email).toLowerCase()] || ''; }
-  function setPhone(email, num) {
-    const p = loadPhones();
-    p[String(email).toLowerCase()] = num;
-    try { sessionStorage.setItem(PHONE_KEY, JSON.stringify(p)); } catch(e) {}
+  /* ---- Nomor HP: disimpan di database (backend/api/auth/kontak.php), kolom users.no_hp ---- */
+  // Ambil nomor milik akun yang sedang login.
+  async function getPhone() {
+    const r = await request('auth/kontak.php');
+    return { ok: r.status === 'success', no_hp: r.no_hp || '', message: r.message };
+  }
+  // Simpan nomor ke database; string kosong berarti hapus nomor.
+  async function setPhone(num) {
+    const r = await request('auth/kontak.php', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ no_hp: num })
+    });
+    return { ok: r.status === 'success', no_hp: r.no_hp || '', message: r.message };
   }
 
   /* ---- Metadata tiap role: label, halaman tujuan, menu sidebar ---- */
